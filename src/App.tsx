@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Editor } from './components/Editor'
 import { Presenter } from './components/Presenter'
 import { ImageContext, Slide } from './components/Slide'
@@ -238,20 +238,53 @@ export default function App() {
             {!dir ? '예제 (저장되지 않음)' : !doc.name ? (files.length ? '파일을 선택하세요' : '새 파일을 만드세요') : doc.dirty() ? '저장 안 됨' : '저장됨'}
           </span>
           <span className="spacer" />
-          <button onClick={() => setEditorTheme(editorTheme === 'dark' ? 'light' : 'dark')}>
-            에디터: {LABELS[editorTheme]}
-          </button>
-          <label title={deck.meta.theme && 'frontmatter의 theme 값이 우선합니다'}>
-            슬라이드{' '}
-            <select value={theme} disabled={!!deck.meta.theme} onChange={(e) => setSlideTheme(e.target.value as Palette)}>
-              {PALETTES.map((name) => (
-                <option key={name} value={name}>
-                  {LABELS[name]}
-                </option>
-              ))}
-            </select>
+          <label className="theme-switch">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z" />
+            </svg>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="에디터 라이트 모드"
+              checked={editorTheme === 'light'}
+              onChange={(e) => setEditorTheme(e.target.checked ? 'light' : 'dark')}
+            />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19" />
+            </svg>
           </label>
+          {/* A disabled button shows no tooltip everywhere, so the reason sits on a wrapper. */}
+          <span title={deck.meta.theme && 'frontmatter의 theme 값이 우선합니다'}>
+            <button popoverTarget="designs" disabled={!!deck.meta.theme}>
+              슬라이드 디자인: {LABELS[theme]} ▾
+            </button>
+          </span>
+          <div id="designs" className="designs" popover="auto">
+            {PALETTES.map((name) => (
+              <button
+                key={name}
+                popoverTarget="designs"
+                popoverTargetAction="hide"
+                aria-pressed={name === theme}
+                onClick={() => setSlideTheme(name)}
+              >
+                <span
+                  className="swatches"
+                  data-palette={name}
+                  style={meta.color ? ({ '--accent': meta.color } as CSSProperties) : undefined}
+                  aria-hidden="true"
+                >
+                  <i style={{ background: 'var(--bg)' }} />
+                  <i style={{ background: 'var(--accent)' }} />
+                  <i style={{ background: 'var(--sub)' }} />
+                </span>
+                {LABELS[name]}
+              </button>
+            ))}
+          </div>
           <button onClick={() => window.print()}>PDF 내보내기</button>
+          <button onClick={() => present(0)}>▶ 발표 시작</button>
         </header>
         {error && (
           <div className="error" role="alert">

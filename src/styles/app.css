@@ -63,6 +63,93 @@ select {
   outline-offset: 1px;
 }
 
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.theme-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.theme-switch svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.theme-switch input {
+  appearance: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.theme-switch input::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: translate 0.15s;
+}
+
+.theme-switch input:checked::before {
+  translate: 16px 0;
+}
+
+/* Opens under the button that invoked it (Chrome/Edge implicit anchor). */
+.designs {
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-inline;
+  inset: auto;
+  margin: 4px 0 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.designs:popover-open {
+  display: grid;
+  gap: 4px;
+}
+
+.designs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.designs button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.swatches {
+  display: flex;
+  gap: 4px;
+}
+
+.swatches i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
 .error,
 .warning {
   padding: 8px 12px;

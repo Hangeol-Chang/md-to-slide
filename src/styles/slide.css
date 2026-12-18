@@ -94,9 +94,16 @@
   color: var(--muted);
 }
 
-.content strong,
-.content a {
+.content strong {
   color: var(--accent);
+}
+
+.content a {
+  color: var(--link);
+}
+
+.content a strong {
+  color: inherit;
 }
 
 /* Blocks shrink to their text and follow the alignment; inside, lines stay left-aligned. */
@@ -159,12 +166,13 @@
 }
 
 .content th {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--sub) 35%, var(--bg));
   color: var(--heading);
 }
 
 .content blockquote {
   border: 1px solid var(--line);
+  border-left: 6px solid var(--sub);
   border-radius: 8px;
   padding: 0.4em 1em;
   color: var(--muted);

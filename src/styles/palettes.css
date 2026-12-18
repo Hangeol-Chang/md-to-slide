@@ -8,6 +8,8 @@
   --muted: #9a9ca5;
   --line: #3a3d45;
   --accent: #ff8a1f;
+  --sub: #ffc58a;
+  --link: #ffc58a;
   --danger: #ff8080;
 }
 
@@ -20,5 +22,7 @@
   --muted: #63656d;
   --line: #d5d6da;
   --accent: #d96500;
+  --sub: #ffc58a;
+  --link: #a8601f;
   --danger: #b3261e;
 }
