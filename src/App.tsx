@@ -59,7 +59,10 @@ export default function App() {
   const activeRef = useRef(active)
   activeRef.current = active
   // "nearest" does nothing while the slide is already fully in view.
-  const reveal = () => slideElements.current[activeRef.current]?.scrollIntoView({ block: 'nearest' })
+  // Braces: newer browsers return a Promise here, and an effect must not return one.
+  const reveal = () => {
+    slideElements.current[activeRef.current]?.scrollIntoView({ block: 'nearest' })
+  }
   useEffect(reveal, [active, docId])
   // Same object while the values are the same, so unchanged slides are not rendered again.
   const metaKey = JSON.stringify(deck.meta)
