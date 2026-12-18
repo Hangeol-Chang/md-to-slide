@@ -28,6 +28,32 @@ const COLOR = /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|[a-z]+|(rgb|hsl)a?\([\d\s
 export const isColor = (value: string) =>
   COLOR.test(value) && (typeof CSS === 'undefined' || CSS.supports('color', value))
 
+const GRADIENT = /^(repeating-)?(linear|radial|conic)-gradient\([\w\s.,%#()+*/-]+\)$/i
+const isBackground = (value: string) =>
+  isColor(value) ||
+  (GRADIENT.test(value) && !/url\s*\(/i.test(value) && (typeof CSS === 'undefined' || CSS.supports('background', value)))
+
+/** "a: 1, b: rgb(0,0,0)" to pairs, or undefined when any part is not "key: value". */
+export function parsePairs(body: string): [string, string][] | undefined {
+  let parts = ['']
+  let depth = 0
+  for (const char of body) {
+    if (char === '(') depth++
+    else if (char === ')' && depth) depth--
+    if (char === ',' && !depth) parts.push('')
+    else parts[parts.length - 1] += char
+  }
+  // An unclosed "(" must not swallow the pairs after it.
+  if (depth) parts = body.split(',')
+  const pairs: [string, string][] = []
+  for (const part of parts) {
+    const match = /^\s*([a-z][a-z-]*)\s*:\s*(\S.*?)\s*$/is.exec(part)
+    if (!match) return
+    pairs.push([match[1].toLowerCase(), match[2]])
+  }
+  return pairs
+}
+
 const CHECKS: Record<keyof Meta, (value: string) => boolean> = {
   title: () => true,
   theme: (v) => (PALETTES as readonly string[]).includes(v),
@@ -59,11 +85,30 @@ function readMeta(yaml: string, warnings: string[]): Meta {
   return meta as Meta
 }
 
-/** 1-based line numbers covered by code blocks, as the markdown parser sees them. */
-function codeLines(markdown: string): Set<number> {
+export type PageStyle = Pick<Meta, 'align' | 'animation' | 'color'> & { background?: string }
+
+const PAGE_CHECKS: Record<keyof PageStyle, (value: string) => boolean> = {
+  align: CHECKS.align,
+  animation: CHECKS.animation,
+  color: CHECKS.color,
+  background: isBackground,
+}
+
+/** Styles from a "<!-- key: value -->" comment that opens a slide. Four spaces of indent would be code. */
+export function pageStyle(slide: string): PageStyle {
+  const comment = /^(?:[ \t]*\n)* {0,3}<!--([\s\S]*?)-->/.exec(slide)
+  const style: Record<string, string> = {}
+  for (const [key, value] of (comment && parsePairs(comment[1])) || []) {
+    if (Object.hasOwn(PAGE_CHECKS, key) && PAGE_CHECKS[key as keyof PageStyle](value)) style[key] = value
+  }
+  return style as PageStyle
+}
+
+/** 1-based line numbers of code blocks and closed comments, where "---" does not split. */
+function unsplittable(markdown: string): Set<number> {
   const lines = new Set<number>()
   const visit = (node: Nodes) => {
-    if (node.type === 'code' && node.position) {
+    if ((node.type === 'code' || (node.type === 'html' && /^<!--[\s\S]*-->/.test(node.value))) && node.position) {
       for (let i = node.position.start.line; i <= node.position.end.line; i++) lines.add(i)
     }
     if ('children' in node) node.children.forEach(visit)
@@ -87,11 +132,11 @@ export function parseDeck(source: string): Deck {
   }
 
   // Split before rendering, so "text\n---" is never a setext heading.
-  const inCode = codeLines(body)
+  const kept = unsplittable(body)
   const slides: string[][] = [[]]
   const starts = [offset + 1]
   body.split('\n').forEach((line, i) => {
-    if (/^---[ \t]*$/.test(line) && !inCode.has(i + 1)) {
+    if (/^---[ \t]*$/.test(line) && !kept.has(i + 1)) {
       slides.push([])
       starts.push(offset + i + 2)
     } else slides[slides.length - 1].push(line)

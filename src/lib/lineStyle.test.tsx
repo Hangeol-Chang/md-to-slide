@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { describe, expect, it } from 'vitest'
-import { remarkLineStyle } from './lineStyle'
+import { Slide } from '../components/Slide'
+import { remarkHideComments, remarkLineStyle } from './lineStyle'
 
 const html = (md: string) =>
   renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm, remarkLineStyle]}>{md}</Markdown>)
@@ -48,5 +49,25 @@ describe('R3 line style', () => {
 
   it('does not execute raw HTML', () => {
     expect(html('<img src=x onerror=alert(1)>')).not.toContain('<img')
+  })
+})
+
+describe('comments', () => {
+  const hidden = (md: string) =>
+    renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm, remarkHideComments, remarkLineStyle]}>{md}</Markdown>)
+
+  it('never shows them, but keeps code and the rest of the line', () => {
+    expect(hidden('<!-- todo -->')).toBe('')
+    expect(hidden('a <!-- memo --> {color: red}')).toBe('<p style="color:red">a </p>')
+    expect(hidden('<!-- a --> tail')).toBe(' tail')
+    expect(hidden('`<!-- x -->`')).toBe('<p><code>&lt;!-- x --&gt;</code></p>')
+  })
+})
+
+describe('page style precedence', () => {
+  it('beats the frontmatter on its own slide only', () => {
+    const slide = (text: string) => renderToStaticMarkup(<Slide text={text} meta={{ align: 'right' }} theme="dark" />)
+    expect(slide('<!-- align: left -->\na')).toContain('data-align="left"')
+    expect(slide('a')).toContain('data-align="right"')
   })
 })

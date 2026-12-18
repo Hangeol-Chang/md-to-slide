@@ -1,5 +1,5 @@
 import type { Nodes, Parents, Root } from 'mdast'
-import { isColor } from './deck'
+import { isColor, parsePairs } from './deck'
 
 const LENGTH = /^(\d*\.)?\d+(px|em|rem|%|vw|vh)?$/
 
@@ -19,17 +19,6 @@ const RULES: Record<string, (v: string) => Record<string, string> | undefined> =
         }
       : undefined,
   animation: (v) => (v === 'float' || v === 'none' ? { animation: v } : undefined),
-}
-
-/** "a: 1, b: rgb(0,0,0)" to pairs, or undefined when any part is not "key: value". */
-function parsePairs(body: string): [string, string][] | undefined {
-  const pairs: [string, string][] = []
-  for (const part of body.split(/,(?![^()]*\))/)) {
-    const match = /^\s*([a-z][a-z-]*)\s*:\s*(\S.*?)\s*$/i.exec(part)
-    if (!match) return
-    pairs.push([match[1].toLowerCase(), match[2]])
-  }
-  return pairs
 }
 
 function apply(node: Nodes, pairs: [string, string][]) {
@@ -95,3 +84,18 @@ function walk(node: Nodes, parent?: Parents) {
 
 /** Remark plugin for a trailing "{key: value}" on a line. */
 export const remarkLineStyle = () => (tree: Root) => walk(tree)
+
+function dropComments(node: Nodes) {
+  if (!('children' in node)) return
+  node.children = (node.children as Nodes[]).filter((child) => {
+    if (child.type !== 'html') {
+      dropComments(child)
+      return true
+    }
+    child.value = child.value.replace(/<!--[\s\S]*?-->/g, '')
+    return child.value.trim() !== ''
+  }) as typeof node.children
+}
+
+/** Remark plugin: HTML comments hold page styles and notes, so they are never shown. */
+export const remarkHideComments = () => (tree: Root) => dropComments(tree)

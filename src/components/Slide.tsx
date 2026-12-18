@@ -2,8 +2,8 @@ import { memo, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, Ref } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { Meta, Palette } from '../lib/deck'
-import { remarkLineStyle } from '../lib/lineStyle'
+import { pageStyle, type Meta, type Palette } from '../lib/deck'
+import { remarkHideComments, remarkLineStyle } from '../lib/lineStyle'
 
 /** Relative image links are files in docs/. */
 const resolve = (src: string) =>
@@ -37,17 +37,19 @@ export const Slide = memo(function Slide({ text, meta, theme, ref }: Props) {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+  const page = pageStyle(text)
+  const { align = 'center', color } = { ...meta, ...page }
   return (
     <div className="frame" ref={frame}>
       <div
         ref={ref}
         className="slide"
         data-palette={theme}
-        data-align={meta.align ?? 'center'}
-        style={meta.color ? ({ '--accent': meta.color } as CSSProperties) : undefined}
+        data-align={align}
+        style={{ '--accent': color, background: page.background } as CSSProperties}
       >
         <div className="content">
-          <Markdown remarkPlugins={[remarkGfm, remarkLineStyle]} components={components}>
+          <Markdown remarkPlugins={[remarkGfm, remarkHideComments, remarkLineStyle]} components={components}>
             {text}
           </Markdown>
         </div>

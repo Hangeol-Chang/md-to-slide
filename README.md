@@ -38,6 +38,17 @@ npm run preview # 빌드 결과를 연다
 | `animation` | `none`, `float` (리스트 항목, 표의 행) | `none` |
 | `color` | 메인 색. `"#ff8a1f"`처럼 따옴표로 | 주황 |
 
+## 페이지 스타일
+
+슬라이드의 첫 줄(빈 줄 제외)에 `<!-- background: #1a1a2e, align: left -->`처럼 쓰면 그 슬라이드에만 적용되고 frontmatter보다 우선합니다. 줄 스타일은 그 줄에서 더 우선합니다. HTML 주석은 슬라이드에 보이지 않습니다.
+
+| 키 | 값 |
+| --- | --- |
+| `background` | 색, `linear-gradient()` 등의 그라데이션 (이미지는 안 됨) |
+| `color` | 그 슬라이드의 메인 색 |
+| `align` | `left`, `center`, `right` |
+| `animation` | `float`, `none` |
+
 ## 줄 스타일
 
 줄 끝에 `{width: 30%, color: #FFFFFF}`처럼 씁니다. 문단, 제목, 리스트 항목, 표의 행, 바로 앞의 이미지에 적용됩니다.

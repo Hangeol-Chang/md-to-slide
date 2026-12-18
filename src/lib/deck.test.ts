@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { parseDeck, slideAt } from './deck'
+import { pageStyle, parseDeck, slideAt } from './deck'
 import { SAMPLE } from './sample'
 
 const slides = (source: string) => parseDeck(source).slides.map((s) => s.trim())
@@ -84,5 +84,44 @@ describe('R2 frontmatter', () => {
 
   it('accepts empty frontmatter', () => {
     expect(parseDeck('---\n---\nx')).toEqual({ meta: {}, warnings: [], slides: ['x'], starts: [3] })
+  })
+})
+
+describe('page style comment', () => {
+  it('reads the comment that opens a slide, gradients with nested commas included', () => {
+    const background = 'linear-gradient(135deg, rgb(0, 0, 0), #335)'
+    expect(pageStyle(`\n<!-- background: ${background}, color: #00ccff, align: left, animation: float -->\n# a`)).toEqual({
+      background,
+      color: '#00ccff',
+      align: 'left',
+      animation: 'float',
+    })
+  })
+
+  it('ignores unsafe values, unknown keys and ordinary comments', () => {
+    for (const comment of [
+      'background: url(x), memo',
+      'background: url(x)',
+      'background: linear-gradient(red, url(x))',
+      'theme: light',
+      'todo',
+    ]) {
+      expect(pageStyle(`<!-- ${comment} -->`)).toEqual({})
+    }
+    expect(pageStyle('# a\n<!-- align: left -->')).toEqual({})
+    expect(pageStyle('    <!-- align: left -->')).toEqual({})
+  })
+})
+
+describe('page style comment edges', () => {
+  it('does not split inside a comment, but still splits after an unclosed one', () => {
+    expect(parseDeck('<!--\nnote\n---\nmore\n-->').slides).toHaveLength(1)
+    expect(parseDeck('<!--\n---\nb').slides).toHaveLength(2)
+  })
+
+  it('reads wrapped values and survives a broken parenthesis', () => {
+    expect(pageStyle('<!-- background: linear-gradient(135deg,\n#111, #335) -->').background).toBeDefined()
+    expect(pageStyle('<!-- color: rgb(, align: left -->')).toEqual({ align: 'left' })
+    expect(pageStyle('<!-- color: ), background: rgb(1,2,3) -->')).toEqual({ background: 'rgb(1,2,3)' })
   })
 })
