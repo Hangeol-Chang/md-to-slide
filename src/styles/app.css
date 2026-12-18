@@ -236,6 +236,17 @@ button:disabled {
   min-height: 0;
 }
 
+/* Current page, then the cursor line on it. See-through, so the selection behind stays visible. */
+.cm-editor .cm-line.cm-page,
+.cm-editor .cm-gutterElement.cm-page {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.cm-editor .cm-line.cm-page-cursor,
+.cm-editor .cm-gutterElement.cm-page-cursor {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
 .editor-pane {
   min-width: 0;
 }

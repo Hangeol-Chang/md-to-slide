@@ -187,6 +187,13 @@ export function parseDeck(source: string): Deck {
 /** Lines above the first slide (frontmatter) belong to it; a separator belongs to the slide above. */
 export const slideAt = (starts: number[], line: number) => Math.max(0, starts.findLastIndex((start) => start <= line))
 
+/** First and last source line of the cursor's page; above the first slide, of the frontmatter. */
+export function pageLines(starts: number[], lines: number, line: number): [number, number] {
+  if (line < starts[0]) return [1, starts[0] - 1]
+  const slide = slideAt(starts, line)
+  return [starts[slide], (starts[slide + 1] ?? lines + 1) - 1]
+}
+
 /** Edits that put a design into the frontmatter's existing "theme" and "color". "source" has LF line ends. */
 export function themeChanges(source: string, palette: Palette) {
   const front = frontmatter(source)
