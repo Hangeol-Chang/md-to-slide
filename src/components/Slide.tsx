@@ -8,7 +8,7 @@ import { remarkColumns, remarkHideComments, remarkLineStyle, remarkTitle } from 
 
 /** Relative image links are files in docs/. */
 const resolve = (src: string) =>
-  /^([a-z]+:|\/\/)/i.test(src) ? src : `/docs/${src.replace(/^(\.?\/)+/, '').replace(/[?#]/g, encodeURIComponent)}`
+  /^([a-z]+:|\/\/)/i.test(src) ? src : `${import.meta.env.BASE_URL}docs/${src.replace(/^(\.?\/)+/, '').replace(/[?#]/g, encodeURIComponent)}`
 
 const components: Components = {
   img: ({ node: _, src, ...props }) => <img {...props} src={typeof src === 'string' && src ? resolve(src) : undefined} />,

@@ -1,7 +1,7 @@
 import { ACCENTS, type Palette } from './deck'
 
 /** Documents and images live in docs/, served at /docs/ by server/docs.ts. */
-const url = (path: string) => `/docs/${path.split('/').map(encodeURIComponent).join('/')}`
+const url = (path: string) => `${import.meta.env.BASE_URL}docs/${path.split('/').map(encodeURIComponent).join('/')}`
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url(path), init)

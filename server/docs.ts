@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -22,7 +22,11 @@ const TYPES: Record<string, string> = {
 }
 
 // Localhost names only: Vite's host check lets more through with server.allowedHosts or https.
-function local({ headers }: IncomingMessage) {
+export function local({ headers }: IncomingMessage) {
+  // A reverse proxy that already authenticated the user sends PROXY_SECRET. Off when unset.
+  const secret = process.env.PROXY_SECRET
+  const given = headers['x-proxy-secret']
+  if (secret && typeof given === 'string' && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret))) return true
   const { host = '', origin } = headers
   const site = headers['sec-fetch-site']
   return (
@@ -94,10 +98,11 @@ async function handle(root: string, parts: string[], req: IncomingMessage, res: 
   send(res, 204)
 }
 
-function middleware(root: string): Connect.NextHandleFunction {
+function middleware(root: string, base: string): Connect.NextHandleFunction {
   mkdirSync(root, { recursive: true })
   return (req, res, next) => {
-    const raw = req.url!.split('?')[0]
+    let raw = req.url!.split('?')[0]
+    if (base !== '/' && raw.startsWith(base)) raw = raw.slice(base.length - 1) // /slides/docs/x -> /docs/x
     let path: string | undefined
     try {
       path = decodeURIComponent(raw)
@@ -132,10 +137,10 @@ export function docs(): Plugin {
     name: 'docs',
     config: ({ root = process.cwd() }) => ({ server: { fs: { deny: deny(root) } } }),
     configureServer(server) {
-      server.middlewares.use(middleware(join(server.config.root, 'docs')))
+      server.middlewares.use(middleware(join(server.config.root, 'docs'), server.config.base))
     },
     configurePreviewServer(server) {
-      server.middlewares.use(middleware(join(server.config.root, 'docs')))
+      server.middlewares.use(middleware(join(server.config.root, 'docs'), server.config.base))
     },
   }
 }
