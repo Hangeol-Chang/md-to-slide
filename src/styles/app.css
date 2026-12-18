@@ -313,6 +313,11 @@ button:disabled {
   outline: none;
 }
 
+/* Lighter than the slide, so its edges show. */
+.presenter[data-palette='dark'] {
+  background: color-mix(in srgb, var(--bg), white 8%);
+}
+
 .presenter .frame {
   width: min(100vw, calc(100vh * 16 / 9));
 }
