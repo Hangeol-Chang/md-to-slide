@@ -279,6 +279,9 @@ export default function App() {
       setFiles((list) => list?.filter((other) => other !== name))
     })
 
+  // Through switchTo, so the open document is saved first.
+  const showSample = () => run(() => switchTo(async () => createDoc('', SAMPLE)))
+
   const newFile = () =>
     run(async () => {
       const input = prompt('새 파일 이름')
@@ -337,14 +340,17 @@ export default function App() {
                 >
                   {name}
                 </button>
-                <button aria-label={`${name} 삭제`} onClick={() => void deleteFile(name)}>
-                  삭제
+                <button aria-label={`${name} 삭제`} title="삭제" onClick={() => void deleteFile(name)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5" />
+                  </svg>
                 </button>
               </div>
             ))
           )}
         </div>
         <button onClick={newFile}>새 파일</button>
+        <button onClick={showSample}>예시 문서 보기</button>
         <span className="status" role="status">
           {!doc.name ? '예제 (저장되지 않음)' : `${doc.name} · ${doc.dirty() ? '저장 안 됨' : '저장됨'}`}
         </span>

@@ -19,8 +19,12 @@ describe('R1 split', () => {
     expect(slides('- ```\n  x\n  ```\n\n---\nb')).toHaveLength(2)
   })
 
-  it('splits the sample deck into four slides', () => {
-    expect(slides(SAMPLE)).toHaveLength(4)
+  it('reads the sample deck with every page style applied', () => {
+    const deck = parseDeck(SAMPLE)
+    expect(deck.warnings).toEqual([])
+    expect(deck.slides).toHaveLength(10)
+    const styled = deck.slides.map((slide) => Object.keys(pageStyle(slide)).join())
+    expect(styled.filter(Boolean)).toEqual(['background', 'align,color', 'background', 'columns', 'animation'])
   })
 })
 
