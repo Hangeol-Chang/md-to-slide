@@ -1,10 +1,11 @@
+import { isolateHistory } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Editor } from './components/Editor'
 import { Presenter } from './components/Presenter'
 import { Slide } from './components/Slide'
 import { showSnackbar, Snackbar } from './components/Snackbar'
-import { PALETTES, pageStyle, parseDeck, slideAt, type Palette } from './lib/deck'
+import { contentPos, PALETTES, pageStyle, parseDeck, slideAt, themeChanges, type Palette } from './lib/deck'
 import {
   createDoc,
   createMarkdown,
@@ -67,6 +68,7 @@ export default function App() {
   const fontInput = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
   const current = useRef(doc)
+  const editor = useRef<EditorView>(null)
   // Bumped after each save so the status text re-reads doc.dirty().
   const [, setSaves] = useState(0)
 
@@ -321,6 +323,30 @@ export default function App() {
     setPresenting(undefined)
   }, [])
 
+  /** The frontmatter wins over the screen's choice, so a new design is written there too. */
+  function chooseDesign(name: Palette) {
+    if (name === theme) return
+    setSlideTheme(name)
+    const view = editor.current
+    if (!view) return
+    const changes = themeChanges(view.state.doc.toString(), name)
+    if (!changes.length) return
+    view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input' })
+    view.focus() // so Ctrl+Z works at once
+  }
+
+  function goToSlide(slide: number) {
+    const view = editor.current
+    if (!view) return
+    // A cursor in the frontmatter is above slide 1, not on it.
+    const here = slide === active && line >= deck.starts[slide]
+    view.dispatch({
+      selection: here ? undefined : { anchor: contentPos(view.state.doc.toString(), slide) },
+      scrollIntoView: true,
+    })
+    view.focus()
+  }
+
   const resize = (percent: number) => setSplit(Math.min(85, Math.max(15, percent)))
 
   return (
@@ -374,10 +400,9 @@ export default function App() {
             <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19" />
           </svg>
         </label>
-        {/* A disabled button shows no tooltip everywhere, so the reason sits on a wrapper. */}
-        <div className="design-picker" title={deck.meta.theme && 'frontmatter의 theme 값이 우선합니다'}>
+        <div className="design-picker">
           <span id="design-label">슬라이드 디자인</span>
-          <button id="design-button" aria-labelledby="design-label design-button" popoverTarget="designs" disabled={!!deck.meta.theme}>
+          <button id="design-button" aria-labelledby="design-label design-button" popoverTarget="designs">
             <Swatches palette={theme} color={meta.color} />
             {LABELS[theme]} ▾
           </button>
@@ -389,9 +414,10 @@ export default function App() {
               popoverTarget="designs"
               popoverTargetAction="hide"
               aria-pressed={name === theme}
-              onClick={() => setSlideTheme(name)}
+              onClick={() => chooseDesign(name)}
             >
-              <Swatches palette={name} color={meta.color} />
+              {/* Choosing another design replaces the frontmatter colour with its accent. */}
+              <Swatches palette={name} color={name === theme ? meta.color : undefined} />
               {LABELS[name]}
             </button>
           ))}
@@ -434,6 +460,7 @@ export default function App() {
             onImages={insertImages}
             onCursor={setLine}
             onPick={reveal}
+            onView={(view) => (editor.current = view)}
           />
         </section>
         <div
@@ -476,6 +503,11 @@ export default function App() {
               }}
               className="preview-slide"
               aria-current={i === active}
+              onClick={(e) => {
+                // Play buttons and links keep the cursor; so does selecting slide text to copy it.
+                if ((e.target as Element).closest('button, a') || getSelection()?.toString()) return
+                goToSlide(i)
+              }}
             >
               <Slide text={slide} meta={meta} theme={theme} />
               <button className="play" aria-label={`${i + 1}번 슬라이드부터 발표`} onClick={() => present(i)}>

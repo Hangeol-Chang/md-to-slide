@@ -1,5 +1,6 @@
+import { EditorState } from '@codemirror/state'
 import { describe, expect, it, vi } from 'vitest'
-import { pageStyle, parseDeck, slideAt } from './deck'
+import { contentPos, pageStyle, parseDeck, slideAt, themeChanges, type Palette } from './deck'
 import { SAMPLE } from './sample'
 
 const slides = (source: string) => parseDeck(source).slides.map((s) => s.trim())
@@ -138,5 +139,44 @@ describe('font', () => {
       font: 'Inter_opsz,wght.ttf',
       align: 'left',
     })
+  })
+})
+
+describe('themeChanges', () => {
+  const apply = (source: string, palette: Palette) =>
+    EditorState.create({ doc: source })
+      .update({ changes: themeChanges(source, palette) })
+      .state.doc.toString()
+
+  it('rewrites existing theme and color and nothing else', () => {
+    const source = '---\ntitle: t\ntheme: dark\ncolor: "#ff8a1f" # note\n---\n<!-- color: red -->'
+    expect(apply(source, 'light')).toBe(source.replace('theme: dark', 'theme: light').replace('#ff8a1f', '#d96500'))
+  })
+
+  it('fills empty values so the YAML still reads', () => {
+    expect(parseDeck(apply('---\ntheme:\ncolor: # note\n---\n', 'light')).meta).toEqual({
+      theme: 'light',
+      color: '#d96500',
+    })
+  })
+
+  it('adds no key', () => {
+    expect(themeChanges('# a', 'light')).toEqual([])
+    expect(themeChanges('---\ntitle: t\n---\ntheme: dark', 'light')).toEqual([])
+  })
+})
+
+describe('contentPos', () => {
+  const lineBefore = (source: string, slide: number) => source.slice(0, contentPos(source, slide)).split('\n')
+
+  it('lands at the end of the first content line, past blanks and comments', () => {
+    const source = 'a\n---\n\n<!-- align: left -->\n<!--\nnote\n-->\n## title\nbody'
+    expect(lineBefore(source, 1).at(-1)).toBe('## title')
+    expect(lineBefore('---\ntitle: t\n---\n# a', 0).at(-1)).toBe('# a')
+  })
+
+  it('uses the first line of an empty slide, inside the document', () => {
+    expect(lineBefore('a\n---\n\n---\nb', 1)).toHaveLength(3)
+    expect(contentPos('a\n---', 1)).toBe(5)
   })
 })

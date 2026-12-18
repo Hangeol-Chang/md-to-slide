@@ -1,7 +1,9 @@
 import { markdown } from '@codemirror/lang-markdown'
-import { EditorView } from '@codemirror/view'
+import { Prec } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
 import CodeMirror from '@uiw/react-codemirror'
 import { useMemo, useRef } from 'react'
+import { formatKeymap } from '../lib/format'
 
 interface Props {
   initial: string
@@ -12,12 +14,13 @@ interface Props {
   onCursor(line: number): void
   /** A click in the text, even one that leaves the cursor where it was. */
   onPick(): void
+  onView(view: EditorView): void
 }
 
 const images = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => f.type.startsWith('image/'))
 
 /** Remount (change key) to load another document, so undo cannot cross files. */
-export function Editor({ initial, theme, onChange, onImages, onCursor, onPick }: Props) {
+export function Editor({ initial, theme, onChange, onImages, onCursor, onPick, onView }: Props) {
   const handler = useRef(onImages)
   handler.current = onImages
   const cursor = useRef(onCursor)
@@ -25,6 +28,8 @@ export function Editor({ initial, theme, onChange, onImages, onCursor, onPick }:
   const extensions = useMemo(
     () => [
       markdown(),
+      // Above the default keymap, which binds Mod-i.
+      Prec.high(keymap.of(formatKeymap)),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': '마크다운 편집기' }),
       EditorView.updateListener.of(({ state, selectionSet, docChanged }) => {
@@ -59,6 +64,7 @@ export function Editor({ initial, theme, onChange, onImages, onCursor, onPick }:
       height="100%"
       extensions={extensions}
       onChange={onChange}
+      onCreateEditor={onView}
       // On the wrapper, so gutter clicks count. Deferred until the click's selection change is applied.
       onMouseUp={() => setTimeout(onPick)}
     />

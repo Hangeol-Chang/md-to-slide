@@ -1,7 +1,7 @@
 import type { Nodes } from 'mdast'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
-import { parse as parseYaml } from 'yaml'
+import { isMap, isScalar, parse as parseYaml, parseDocument } from 'yaml'
 
 /** A new palette is a name here, an accent below and a block in styles/palettes.css. */
 export const PALETTES = ['dark', 'light'] as const
@@ -130,15 +130,32 @@ function unsplittable(markdown: string): Set<number> {
   return lines
 }
 
+/** The frontmatter block that opens "body" (LF line ends), or null. */
+function frontmatter(body: string) {
+  const front = /^---[ \t]*\n(?:([\s\S]*?)\n)??---[ \t]*(?:\n|$)/.exec(body)
+  // "---", "# Title", "---" is two separators, not frontmatter.
+  return front && (!front[1]?.trim() || /^[\p{L}\p{N}_-]+[ \t]*:(?!\/\/)/mu.test(front[1])) ? front : null
+}
+
+/** 1-based lines that take no format marks when a selection covers several. "source" has LF line ends. */
+export function structuralLines(source: string): Set<number> {
+  const lines = unsplittable(source)
+  const front = frontmatter(source)?.[0].trimEnd().split('\n').length ?? 0
+  source.split('\n').forEach((line, i) => {
+    // Frontmatter, separators and table rows.
+    if (i < front || /^\s*(\||[-:| ]*---[-:| \t]*$)/.test(line)) lines.add(i + 1)
+  })
+  return lines
+}
+
 export function parseDeck(source: string): Deck {
   let body = source.replace(/\r\n?/g, '\n')
   let meta: Meta = {}
   const warnings: string[] = []
   let offset = 0 // source lines taken by frontmatter
 
-  const front = /^---[ \t]*\n(?:([\s\S]*?)\n)??---[ \t]*(?:\n|$)/.exec(body)
-  // "---", "# Title", "---" is two separators, not frontmatter.
-  if (front && (!front[1]?.trim() || /^[\p{L}\p{N}_-]+[ \t]*:(?!\/\/)/mu.test(front[1]))) {
+  const front = frontmatter(body)
+  if (front) {
     meta = readMeta(front[1] ?? '', warnings)
     body = body.slice(front[0].length)
     offset = front[0].split('\n').length - 1
@@ -164,3 +181,36 @@ export function parseDeck(source: string): Deck {
 
 /** Lines above the first slide (frontmatter) belong to it; a separator belongs to the slide above. */
 export const slideAt = (starts: number[], line: number) => Math.max(0, starts.findLastIndex((start) => start <= line))
+
+/** Edits that put a design into the frontmatter's existing "theme" and "color". "source" has LF line ends. */
+export function themeChanges(source: string, palette: Palette) {
+  const front = frontmatter(source)
+  if (!front?.[1]) return []
+  const doc = parseDocument(front[1])
+  const map = doc.contents
+  if (doc.errors.length || !isMap(map)) return []
+  const base = front[0].indexOf('\n') + 1
+  return Object.entries({ theme: palette, color: ACCENTS[palette] }).flatMap(([key, value]) => {
+    const node = map.get(key, true)
+    if (!isScalar(node) || !node.range) return []
+    const from = base + node.range[0]
+    // A block scalar's range takes its newline with it.
+    const to = from + source.slice(from, base + node.range[1]).trimEnd().length
+    const quote = /["']/.exec(source[from])?.[0] ?? (key === 'color' ? '"' : '')
+    // "color:" with no value still needs the spaces YAML asks for.
+    const before = source[from - 1] === ':' ? ' ' : ''
+    const after = source[to] === '#' ? ' ' : ''
+    return [{ from, to, insert: `${before}${quote}${value}${quote}${after}` }]
+  })
+}
+
+/** Where the cursor goes for a slide: the end of its first content line, else of its first line. */
+export function contentPos(source: string, slide: number): number {
+  const lines = source.split('\n')
+  const { slides, starts } = parseDeck(source)
+  // Comments become their line breaks, so line numbers stay.
+  const text = slides[slide].replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ''))
+  const content = text.split('\n').findIndex((line) => line.trim() && !/^---[ \t]*$/.test(line))
+  const index = Math.min(starts[slide] - 1 + Math.max(0, content), lines.length - 1)
+  return lines.slice(0, index + 1).join('\n').length
+}
