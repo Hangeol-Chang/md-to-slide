@@ -24,6 +24,7 @@
   .error,
   .warning,
   .play,
+  .snackbar,
   .presenter {
     display: none !important;
   }

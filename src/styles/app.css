@@ -308,3 +308,30 @@ button:disabled {
   color: #16171b;
   font-weight: 700;
 }
+
+.snackbar {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 20;
+  translate: -50% 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.snackbar span {
+  display: block;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 13px;
+  animation: snackbar-in 0.15s ease-out;
+}
+
+@keyframes snackbar-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Editor } from './components/Editor'
 import { Presenter } from './components/Presenter'
 import { Slide } from './components/Slide'
+import { showSnackbar, Snackbar } from './components/Snackbar'
 import { PALETTES, pageStyle, parseDeck, slideAt, type Palette } from './lib/deck'
 import {
   createDoc,
@@ -151,7 +152,9 @@ export default function App() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
-        void save(current.current)
+        const target = current.current
+        // The example has no file, so save() succeeds there without writing.
+        void save(target).then((ok) => ok && target.name && showSnackbar('저장되었습니다.'))
       }
     }
     // A file dropped outside the editor would otherwise replace the page.
@@ -483,6 +486,7 @@ export default function App() {
         </section>
       </main>
       {presenting !== undefined && <Presenter deck={deck} theme={theme} start={presenting} onExit={exit} />}
+      <Snackbar />
     </div>
   )
 }
