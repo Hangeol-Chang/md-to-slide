@@ -22,7 +22,9 @@ export interface Deck {
 }
 
 const COLOR = /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|[a-z]+|(rgb|hsl)a?\([\d\s.,%/]+\))$/i
-export const isColor = (value: string) => COLOR.test(value)
+// The regex keeps url() and ";" out; CSS.supports (absent in tests) rejects typos like "oragne".
+export const isColor = (value: string) =>
+  COLOR.test(value) && (typeof CSS === 'undefined' || CSS.supports('color', value))
 
 const CHECKS: Record<keyof Meta, (value: string) => boolean> = {
   title: () => true,
@@ -74,7 +76,8 @@ export function parseDeck(source: string): Deck {
   const warnings: string[] = []
 
   const front = /^---[ \t]*\n(?:([\s\S]*?)\n)??---[ \t]*(?:\n|$)/.exec(body)
-  if (front) {
+  // "---", "# Title", "---" is two separators, not frontmatter.
+  if (front && (!front[1]?.trim() || /^[\p{L}\p{N}_-]+[ \t]*:(?!\/\/)/mu.test(front[1]))) {
     meta = readMeta(front[1] ?? '', warnings)
     body = body.slice(front[0].length)
   }

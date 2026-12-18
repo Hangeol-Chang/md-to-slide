@@ -25,6 +25,12 @@ describe('R3 line style', () => {
     expect(html('one {color: red}\ntwo')).toBe('<p style="color:red">one\ntwo</p>')
   })
 
+  it('keeps braces at the end of inline text that does not end the line', () => {
+    expect(html('**config {port: 80}** is used')).toBe('<p><strong>config {port: 80}</strong> is used</p>')
+    expect(html('**a {color: red}**')).toBe('<p style="color:red"><strong>a</strong></p>')
+    expect(html('*a {color: red}*\nb')).toBe('<p style="color:red"><em>a</em>\nb</p>')
+  })
+
   it('marks animation without writing CSS', () => {
     expect(html('x {animation: float}')).toBe('<p data-anim="float">x</p>')
   })

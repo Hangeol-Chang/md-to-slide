@@ -157,7 +157,16 @@ export default function App() {
       const folder = await window.showDirectoryPicker({ mode: 'readwrite' })
       const names = await listMarkdown(folder)
       await switchTo(
-        async () => (names.length ? load(folder, names[0]) : createDoc('', '')),
+        async () => {
+          if (!names.length) return createDoc('', '')
+          try {
+            return await load(folder, names[0])
+          } catch (e) {
+            // One unreadable file must not lock the folder; the others stay selectable.
+            setError(reason(e))
+            return createDoc('', '')
+          }
+        },
         () => {
           setDir(folder)
           setFiles(names)
@@ -226,7 +235,7 @@ export default function App() {
             </>
           )}
           <span className="status" role="status">
-            {!dir ? '예제 (저장되지 않음)' : !doc.name ? '새 파일을 만드세요' : doc.dirty() ? '저장 안 됨' : '저장됨'}
+            {!dir ? '예제 (저장되지 않음)' : !doc.name ? (files.length ? '파일을 선택하세요' : '새 파일을 만드세요') : doc.dirty() ? '저장 안 됨' : '저장됨'}
           </span>
           <span className="spacer" />
           <button onClick={() => setEditorTheme(editorTheme === 'dark' ? 'light' : 'dark')}>
@@ -253,7 +262,9 @@ export default function App() {
           <section className="editor-pane" style={{ width: `${split}%` }}>
             {/* The sample is editable without a folder; an open folder with no file is not. */}
             {dir && !doc.name ? (
-              <p className="empty">이 폴더에는 md 파일이 없습니다. "새 파일"을 누르세요.</p>
+              <p className="empty">
+                {files.length ? '위에서 파일을 선택하세요.' : '이 폴더에는 md 파일이 없습니다. "새 파일"을 누르세요.'}
+              </p>
             ) : (
               <Editor
                 key={docId}

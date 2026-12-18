@@ -49,11 +49,14 @@ function apply(node: Nodes, pairs: [string, string][]) {
 }
 
 // Only text nodes are searched, so braces in code stay literal.
-function strip(block: Parents, target: Nodes) {
+function strip(block: Parents, target: Nodes, endsLine = true) {
   const children = block.children as Nodes[]
   children.forEach((child, i) => {
+    const next = children[i + 1]
+    const endsBlock = next ? next.type === 'break' : endsLine
     if (child.type !== 'text') {
-      if ('children' in child) strip(child, target)
+      const wraps = next?.type === 'text' && next.value.startsWith('\n')
+      if ('children' in child) strip(child, target, endsBlock || wraps)
       return
     }
     const previous = children[i - 1]
@@ -65,7 +68,6 @@ function strip(block: Parents, target: Nodes) {
         child.value = child.value.slice(match[0].length)
       }
     }
-    const endsBlock = i === children.length - 1 || children[i + 1].type === 'break'
     const lines = child.value.split('\n')
     child.value = lines
       .map((line, n) => {

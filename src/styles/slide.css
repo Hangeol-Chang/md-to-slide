@@ -193,7 +193,8 @@
   vertical-align: middle;
 }
 
-.presenter [data-step] {
+/* Only on reveal: hiding (new slide, step back) is instant. */
+.presenter [data-step='shown'] {
   transition:
     opacity 0.35s ease,
     translate 0.35s ease;

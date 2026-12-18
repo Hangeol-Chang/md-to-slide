@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { parseDeck } from './deck'
 import { SAMPLE } from './sample'
 
@@ -42,6 +42,25 @@ describe('R2 frontmatter', () => {
     const deck = parseDeck('---\ntheme: pink\nalign: right\ncolor: "red; x: url(a)"\n---\n')
     expect(deck.meta).toEqual({ align: 'right' })
     expect(deck.warnings).toHaveLength(2)
+  })
+
+  it('splits a leading "---" block that has no key line', () => {
+    for (const first of ['# Title', 'plain text']) {
+      const deck = parseDeck(`---\n${first}\n---\nb`)
+      expect(deck.slides).toEqual(['', first, 'b'])
+      expect(deck.warnings).toEqual([])
+    }
+  })
+
+  it('warns about a colour the browser rejects', () => {
+    vi.stubGlobal('CSS', { supports: (_: string, value: string) => value === 'orange' })
+    try {
+      expect(parseDeck('---\ncolor: oragne\n---\n').warnings).toHaveLength(1)
+      expect(parseDeck('---\ncolor: rgb(1)\n---\n').meta).toEqual({})
+      expect(parseDeck('---\ncolor: orange\n---\n').meta).toEqual({ color: 'orange' })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('accepts empty frontmatter', () => {
