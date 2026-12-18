@@ -1,6 +1,7 @@
 export const SAMPLE = `---
 title: md-to-slide 예제
 animation: float
+transition: float
 ---
 
 <!-- background: linear-gradient(135deg, var(--bg) 45%, color-mix(in srgb, var(--accent) 35%, var(--bg))) -->
@@ -51,6 +52,7 @@ animation: float
 | \`align\` | left, center, right |
 | \`color\` | 그 슬라이드의 메인 색 |
 | \`animation\` | float, none |
+| \`transition\` | float, none |
 | \`font\` | docs/fonts/의 파일 이름 |
 
 ---
@@ -130,6 +132,7 @@ title: 발표 제목
 theme: dark        # dark, light
 align: center      # left, center, right
 animation: float   # none, float
+transition: float  # none, float
 color: "#ff8a1f"   # 메인 색
 font: MyFont.ttf   # docs/fonts/의 파일
 ---

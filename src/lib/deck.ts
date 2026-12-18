@@ -14,6 +14,8 @@ export interface Meta {
   theme?: Palette
   align?: 'left' | 'center' | 'right'
   animation?: 'none' | 'float'
+  /** How a page enters the presentation. */
+  transition?: 'none' | 'float'
   color?: string
   /** A file name in docs/fonts/. */
   font?: string
@@ -69,6 +71,7 @@ const CHECKS: Record<keyof Meta, (value: string) => boolean> = {
   theme: (v) => (PALETTES as readonly string[]).includes(v),
   align: (v) => ['left', 'center', 'right'].includes(v),
   animation: (v) => ['none', 'float'].includes(v),
+  transition: (v) => ['none', 'float'].includes(v),
   color: isColor,
   font: () => true, // loading it is the check
 }
@@ -96,11 +99,12 @@ function readMeta(yaml: string, warnings: string[]): Meta {
   return meta as Meta
 }
 
-export type PageStyle = Pick<Meta, 'align' | 'animation' | 'color' | 'font'> & { background?: string; columns?: string; valign?: 'top' | 'center' | 'bottom' }
+export type PageStyle = Pick<Meta, 'align' | 'animation' | 'transition' | 'color' | 'font'> & { background?: string; columns?: string; valign?: 'top' | 'center' | 'bottom' }
 
 const PAGE_CHECKS: Record<keyof PageStyle, (value: string) => boolean> = {
   align: CHECKS.align,
   animation: CHECKS.animation,
+  transition: CHECKS.transition,
   color: CHECKS.color,
   font: CHECKS.font,
   background: isBackground,

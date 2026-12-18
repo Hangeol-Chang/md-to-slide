@@ -301,6 +301,17 @@ button:disabled {
   width: min(100vw, calc(100vh * 16 / 9));
 }
 
+.presenter[data-transition='float'] .frame {
+  animation: page-in 0.4s ease;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 48px;
+  }
+}
+
 .presenter .controls {
   position: absolute;
   top: 12px;

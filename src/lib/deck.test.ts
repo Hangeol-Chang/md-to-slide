@@ -180,3 +180,10 @@ describe('contentPos', () => {
     expect(contentPos('a\n---', 1)).toBe(5)
   })
 })
+
+it('reads transition apart from animation, in frontmatter and page comments', () => {
+  const deck = parseDeck('---\nanimation: none\ntransition: float\n---\n<!-- transition: none -->\nx')
+  expect(deck.meta).toEqual({ animation: 'none', transition: 'float' })
+  expect(pageStyle(deck.slides[0])).toEqual({ transition: 'none' })
+  expect(parseDeck('---\ntransition: slide\n---\nx').warnings).toHaveLength(1)
+})

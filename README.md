@@ -89,6 +89,7 @@ ttf, otf, woff, woff2 파일을 `docs/fonts/`에 복사하거나, 화면에 끌�
 | `theme` | `dark`, `light` | 화면의 선택 |
 | `align` | `left`, `center`, `right` | `center` |
 | `animation` | `none`, `float` (리스트 항목, 표의 행, 하위 제목) | `float` |
+| `transition` | `none`, `float` (발표에서 페이지가 바뀔 때 아래에서 떠오름) | `float` |
 | `color` | 메인 색. `"#ff8a1f"`처럼 따옴표로 | 주황 |
 | `font` | `docs/fonts/`의 파일 이름 (`MyFont.ttf`) | Pretendard |
 
@@ -102,6 +103,7 @@ ttf, otf, woff, woff2 파일을 `docs/fonts/`에 복사하거나, 화면에 끌�
 | `color` | 그 슬라이드의 메인 색 |
 | `align` | `left`, `center`, `right` |
 | `animation` | `float`, `none` |
+| `transition` | `float`, `none` (그 페이지로 들어올 때) |
 | `font` | `docs/fonts/`의 파일 이름 |
 | `columns` | 2단의 비율, `6:4`처럼 |
 | `valign` | 2단의 세로 정렬 `top`, `center`, `bottom` |

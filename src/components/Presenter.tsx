@@ -26,7 +26,8 @@ export function Presenter({ deck, theme, start, onExit }: Props) {
   const [count, setCount] = useState(0)
   const [full, setFull] = useState(() => !!document.fullscreenElement)
   const [wheel] = useState(() => wheelGate())
-  const float = (pageStyle(deck.slides[position.slide]).animation ?? deck.meta.animation) !== 'none'
+  const page = pageStyle(deck.slides[position.slide])
+  const float = (page.animation ?? deck.meta.animation) !== 'none'
 
   useLayoutEffect(() => {
     const selector = float ? 'li, tbody tr, [data-sub], [data-anim="float"]' : '[data-anim="float"]'
@@ -74,13 +75,14 @@ export function Presenter({ deck, theme, start, onExit }: Props) {
   function previous() {
     setPosition((p) => back(p, steps.current))
   }
-  const [animations, page] = counters(position, count, deck.slides.length)
+  const [animations, pages] = counters(position, count, deck.slides.length)
 
   return (
     <div
       ref={root}
       className="presenter"
       data-palette={theme}
+      data-transition={page.transition ?? deck.meta.transition ?? 'float'}
       role="dialog"
       aria-label="발표 화면"
       tabIndex={-1}
@@ -119,7 +121,7 @@ export function Presenter({ deck, theme, start, onExit }: Props) {
       )}
       <div className="counters">
         <span aria-label="애니메이션">{animations}</span>
-        <span aria-label="페이지">{page}</span>
+        <span aria-label="페이지">{pages}</span>
       </div>
     </div>
   )
