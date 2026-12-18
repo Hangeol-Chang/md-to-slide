@@ -239,12 +239,17 @@ button:disabled {
 /* Current page, then the cursor line on it. See-through, so the selection behind stays visible. */
 .cm-editor .cm-line.cm-page,
 .cm-editor .cm-gutterElement.cm-page {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 .cm-editor .cm-line.cm-page-cursor,
 .cm-editor .cm-gutterElement.cm-page-cursor {
-  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* A bar marks the cursor line, so the tint can stay faint enough to read the text on. */
+.cm-editor .cm-line.cm-page-cursor {
+  box-shadow: inset 3px 0 var(--accent);
 }
 
 .editor-pane {
