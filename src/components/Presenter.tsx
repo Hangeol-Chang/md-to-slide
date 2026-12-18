@@ -15,7 +15,7 @@ export function Presenter({ deck, theme, start, onExit }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const slide = useRef<HTMLDivElement>(null)
   const steps = useRef(0)
-  const float = (pageStyle(deck.slides[position.slide]).animation ?? deck.meta.animation) === 'float'
+  const float = (pageStyle(deck.slides[position.slide]).animation ?? deck.meta.animation) !== 'none'
 
   useLayoutEffect(() => {
     const selector = float ? 'li, tbody tr, [data-anim="float"]' : '[data-anim="float"]'

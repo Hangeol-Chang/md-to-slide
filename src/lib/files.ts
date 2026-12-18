@@ -89,7 +89,7 @@ export async function createMarkdown(input: string, theme: Palette): Promise<str
   const name = /\.md$/i.test(input.trim()) ? input.trim() : `${input.trim()}.md`
   if (/[\\/:*?"<>|]/.test(name) || name.startsWith('.')) throw new Error('파일 이름에 쓸 수 없는 문자가 있습니다.')
   // A JSON string is valid YAML, so "#" or "[" in a name stays part of the title.
-  const front = `---\ntitle: ${JSON.stringify(name.slice(0, -3))}\ntheme: ${theme}\nalign: center\nanimation: none\ncolor: "${ACCENTS[theme]}"\n---\n`
+  const front = `---\ntitle: ${JSON.stringify(name.slice(0, -3))}\ntheme: ${theme}\nalign: center\nanimation: float\ncolor: "${ACCENTS[theme]}"\n---\n`
   if (!(await create(name, front))) throw new Error(`${name} 파일이 이미 있습니다.`)
   return name
 }

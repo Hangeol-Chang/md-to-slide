@@ -196,7 +196,7 @@ describe('new file', () => {
     const name = await createMarkdown('#1 [draft].md', theme)
     const { meta, warnings } = parseDeck(await readFile(at(name), 'utf8'))
     expect(warnings).toEqual([])
-    expect(meta).toEqual({ title: '#1 [draft]', theme, align: 'center', animation: 'none', color: ACCENTS[theme] })
+    expect(meta).toEqual({ title: '#1 [draft]', theme, align: 'center', animation: 'float', color: ACCENTS[theme] })
     const css = await readFile(resolve('src/styles/palettes.css'), 'utf8')
     expect(css).toMatch(new RegExp(`\\[data-palette='${theme}'\\][^}]*--accent: ${ACCENTS[theme]};`))
   })
