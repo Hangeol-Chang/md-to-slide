@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { createServer, preview } from 'vite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { docs } from '../../server/docs'
+import { ACCENTS, PALETTES, parseDeck } from './deck'
 import { createDoc, createMarkdown, listMarkdown, openDoc, saveFont, saveImage } from './files'
 
 const real = fetch
@@ -130,10 +131,21 @@ describe('save', () => {
 
   it('never overwrites an existing file with a new one', async () => {
     await writeFile(at('a.md'), 'keep')
-    await expect(createMarkdown('a')).rejects.toThrow('이미 있습니다')
+    await expect(createMarkdown('a', 'dark')).rejects.toThrow('이미 있습니다')
     expect(await readFile(at('a.md'), 'utf8')).toBe('keep')
-    expect(await createMarkdown('b')).toBe('b.md')
-    await expect(createMarkdown('../c')).rejects.toThrow()
+    expect(await createMarkdown('b', 'dark')).toBe('b.md')
+    await expect(createMarkdown('../c', 'dark')).rejects.toThrow()
+  })
+})
+
+describe('new file', () => {
+  it.each(PALETTES)('starts with %s frontmatter that reads without warnings', async (theme) => {
+    const name = await createMarkdown('#1 [draft].md', theme)
+    const { meta, warnings } = parseDeck(await readFile(at(name), 'utf8'))
+    expect(warnings).toEqual([])
+    expect(meta).toEqual({ title: '#1 [draft]', theme, align: 'center', animation: 'none', color: ACCENTS[theme] })
+    const css = await readFile(resolve('src/styles/palettes.css'), 'utf8')
+    expect(css).toMatch(new RegExp(`\\[data-palette='${theme}'\\][^}]*--accent: ${ACCENTS[theme]};`))
   })
 })
 

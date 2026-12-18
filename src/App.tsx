@@ -266,7 +266,7 @@ export default function App() {
       if (!input?.trim()) return
       let name: string | undefined
       // Created only after leaving succeeds, so a cancelled switch leaves no empty file.
-      await switchTo(async () => load((name ??= await createMarkdown(input))))
+      await switchTo(async () => load((name ??= await createMarkdown(input, theme))))
     })
 
   async function insertImages(dropped: File[], view: EditorView) {

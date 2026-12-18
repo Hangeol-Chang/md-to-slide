@@ -1,3 +1,5 @@
+import { ACCENTS, type Palette } from './deck'
+
 /** Documents and images live in docs/, served at /docs/ by server/docs.ts. */
 const url = (path: string) => `/docs/${path.split('/').map(encodeURIComponent).join('/')}`
 
@@ -67,10 +69,12 @@ export async function openDoc(name: string): Promise<Doc> {
   return createDoc(name, raw.replace(/\r\n?/g, '\n'), eol, bom)
 }
 
-export async function createMarkdown(input: string): Promise<string> {
+export async function createMarkdown(input: string, theme: Palette): Promise<string> {
   const name = /\.md$/i.test(input.trim()) ? input.trim() : `${input.trim()}.md`
   if (/[\\/:*?"<>|]/.test(name) || name.startsWith('.')) throw new Error('파일 이름에 쓸 수 없는 문자가 있습니다.')
-  if (!(await create(name, ''))) throw new Error(`${name} 파일이 이미 있습니다.`)
+  // A JSON string is valid YAML, so "#" or "[" in a name stays part of the title.
+  const front = `---\ntitle: ${JSON.stringify(name.slice(0, -3))}\ntheme: ${theme}\nalign: center\nanimation: none\ncolor: "${ACCENTS[theme]}"\n---\n`
+  if (!(await create(name, front))) throw new Error(`${name} 파일이 이미 있습니다.`)
   return name
 }
 

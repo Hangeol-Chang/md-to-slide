@@ -3,9 +3,11 @@ import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { parse as parseYaml } from 'yaml'
 
-/** A new palette is a name here plus a block in styles/palettes.css. */
+/** A new palette is a name here, an accent below and a block in styles/palettes.css. */
 export const PALETTES = ['dark', 'light'] as const
 export type Palette = (typeof PALETTES)[number]
+/** Each palette's --accent in styles/palettes.css. */
+export const ACCENTS: Record<Palette, string> = { dark: '#ff8a1f', light: '#d96500' }
 
 export interface Meta {
   title?: string
