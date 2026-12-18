@@ -85,6 +85,31 @@ function walk(node: Nodes, parent?: Parents) {
 /** Remark plugin for a trailing "{key: value}" on a line. */
 export const remarkLineStyle = () => (tree: Root) => walk(tree)
 
+/**
+ * Remark plugin: marks headings below the level of the slide's first one (data-sub, revealed in a
+ * presentation) and the last line of a title that opens the slide (data-title-end, gets the bar).
+ * Must run after remarkHideComments, so a page comment does not hide the opening heading.
+ */
+export const remarkTitle = () => (tree: Root) => {
+  const mark = (node: Nodes, name: string) => {
+    const data = (node.data ??= {}) as { hProperties?: Record<string, string> }
+    ;(data.hProperties ??= {})[name] = ''
+  }
+  let top: number | undefined
+  const visit = (node: Nodes) => {
+    if (node.type === 'heading') {
+      top ??= node.depth
+      if (node.depth > top) mark(node, 'data-sub')
+    } else if ('children' in node) node.children.forEach(visit)
+  }
+  visit(tree)
+  const [first] = tree.children
+  if (first?.type !== 'heading') return
+  let end = 0
+  for (let next = tree.children[1]; next?.type === 'heading' && next.depth === first.depth; next = tree.children[end + 1]) end++
+  mark(tree.children[end], 'data-title-end')
+}
+
 const COLUMN = /^<!--\s*column\s*-->$/
 
 /**

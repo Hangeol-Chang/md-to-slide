@@ -71,6 +71,26 @@
   line-height: 1.25;
 }
 
+/* Lines of one title sit like wrapped lines. */
+.content h1:has(+ h1),
+.content h2:has(+ h2),
+.content h3:has(+ h3),
+.content h4:has(+ h4),
+.content h5:has(+ h5),
+.content h6:has(+ h6) {
+  margin-bottom: 0;
+}
+
+/* Bar between the title and the body. */
+.content [data-title-end]::after {
+  content: '';
+  display: block;
+  width: 80px;
+  height: 6px;
+  margin: 16px var(--inline-right) 0 var(--inline-left);
+  background: var(--accent);
+}
+
 .content h1 {
   font-size: 2.4em;
 }

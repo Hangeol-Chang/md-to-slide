@@ -58,7 +58,7 @@ ttf, otf, woff, woff2 파일을 `docs/fonts/`에 복사하거나, 화면에 끌�
 | `title` | 탭 제목 | 파일 이름 |
 | `theme` | `dark`, `light` | 화면의 선택 |
 | `align` | `left`, `center`, `right` | `center` |
-| `animation` | `none`, `float` (리스트 항목, 표의 행) | `float` |
+| `animation` | `none`, `float` (리스트 항목, 표의 행, 하위 제목) | `float` |
 | `color` | 메인 색. `"#ff8a1f"`처럼 따옴표로 | 주황 |
 | `font` | `docs/fonts/`의 파일 이름 (`MyFont.ttf`) | Pretendard |
 

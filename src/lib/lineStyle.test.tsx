@@ -12,7 +12,7 @@ describe('two columns', () => {
 
   it('keeps the title full width and puts each marked block in a column', () => {
     const out = slide(two)
-    expect(out).toMatch(/<h2>t<\/h2>\s*<div class="columns">\s*<div class="column">/)
+    expect(out).toMatch(/<h2 data-title-end="">t<\/h2>\s*<div class="columns">\s*<div class="column">/)
     expect(out).toMatch(/<li style="color:red">a<\/li>\s*<\/ul>\s*<\/div>\s*<div class="column">\s*<p>b<\/p>\s*<\/div>\s*<\/div>/)
     expect(out).not.toContain('<!--')
   })
@@ -104,5 +104,18 @@ describe('page style precedence', () => {
     const slide = (text: string) => renderToStaticMarkup(<Slide text={text} meta={{ align: 'right' }} theme="dark" />)
     expect(slide('<!-- align: left -->\na')).toContain('data-align="left"')
     expect(slide('a')).toContain('data-align="right"')
+  })
+})
+
+describe('title', () => {
+  it('marks the last title line and the lower headings', () => {
+    const out = slide('<!-- align: left -->\n# a\n# b\n## c\n\ntext')
+    expect(out).toContain('<h1>a</h1>')
+    expect(out).toContain('<h1 data-title-end="">b</h1>')
+    expect(out).toContain('<h2 data-sub="">c</h2>')
+  })
+
+  it('gives no bar to a slide that does not open with a heading', () => {
+    expect(slide('text\n\n# a')).not.toContain('data-title-end')
   })
 })

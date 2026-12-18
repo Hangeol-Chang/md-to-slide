@@ -18,7 +18,7 @@ export function Presenter({ deck, theme, start, onExit }: Props) {
   const float = (pageStyle(deck.slides[position.slide]).animation ?? deck.meta.animation) !== 'none'
 
   useLayoutEffect(() => {
-    const selector = float ? 'li, tbody tr, [data-anim="float"]' : '[data-anim="float"]'
+    const selector = float ? 'li, tbody tr, [data-sub], [data-anim="float"]' : '[data-anim="float"]'
     const items = [...slide.current!.querySelectorAll<HTMLElement>(selector)].filter(
       (item) => item.dataset.anim !== 'none',
     )

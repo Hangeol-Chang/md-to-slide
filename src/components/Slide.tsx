@@ -4,7 +4,7 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { pageStyle, type Meta, type Palette } from '../lib/deck'
 import { FONT_FILE } from '../lib/files'
-import { remarkColumns, remarkHideComments, remarkLineStyle } from '../lib/lineStyle'
+import { remarkColumns, remarkHideComments, remarkLineStyle, remarkTitle } from '../lib/lineStyle'
 
 /** Relative image links are files in docs/. */
 const resolve = (src: string) =>
@@ -62,7 +62,7 @@ export const Slide = memo(function Slide({ text, meta, theme, ref }: Props) {
         }
       >
         <div className="content">
-          <Markdown remarkPlugins={[remarkGfm, remarkColumns, remarkHideComments, remarkLineStyle]} components={components}>
+          <Markdown remarkPlugins={[remarkGfm, remarkColumns, remarkHideComments, remarkLineStyle, remarkTitle]} components={components}>
             {text}
           </Markdown>
         </div>
