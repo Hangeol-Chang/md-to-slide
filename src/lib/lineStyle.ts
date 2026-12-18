@@ -85,6 +85,24 @@ function walk(node: Nodes, parent?: Parents) {
 /** Remark plugin for a trailing "{key: value}" on a line. */
 export const remarkLineStyle = () => (tree: Root) => walk(tree)
 
+const COLUMN = /^<!--\s*column\s*-->$/
+
+/**
+ * Remark plugin: content after each of the first two "<!-- column -->" lines becomes a column.
+ * Must run before remarkHideComments, which removes the markers (and any third one).
+ */
+export const remarkColumns = () => (tree: Root) => {
+  const [left, right] = tree.children.flatMap((node, i) =>
+    node.type === 'html' && COLUMN.test(node.value.trim()) ? [i] : [],
+  )
+  if (right === undefined) return
+  const div = (className: string, children: Root['children']) =>
+    // mdast has no plain container, so a blockquote is renamed to a div.
+    ({ type: 'blockquote', data: { hName: 'div', hProperties: { className: [className] } }, children }) as Root['children'][number]
+  const columns = [tree.children.slice(left + 1, right), tree.children.slice(right + 1)]
+  tree.children.splice(left, Infinity, div('columns', columns.map((nodes) => div('column', nodes))))
+}
+
 function dropComments(node: Nodes) {
   if (!('children' in node)) return
   node.children = (node.children as Nodes[]).filter((child) => {

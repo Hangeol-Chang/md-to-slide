@@ -39,16 +39,18 @@
   text-align: right;
 }
 
-.content > * {
+.content > *,
+.column > * {
   margin: 0 var(--inline-right) 0.6em var(--inline-left);
 }
 
-.content > :last-child {
+.content > :last-child,
+.column > :last-child {
   margin-bottom: 0;
 }
 
 /* Body text only; headings keep the slide's base size. */
-.content > :is(p, ul, ol, table, blockquote) {
+:is(.content, .column) > :is(p, ul, ol, table, blockquote) {
   font-size: 0.85em;
   font-weight: 300;
 }
@@ -214,6 +216,26 @@
   width: 30%;
   max-width: 100%;
   vertical-align: middle;
+}
+
+/* Two columns made by "<!-- column -->"; --columns holds the slide's ratio. */
+.content .columns {
+  display: grid;
+  grid-template-columns: var(--columns, minmax(0, 1fr) minmax(0, 1fr));
+  gap: 48px;
+}
+
+.content .column {
+  --inline-left: 0;
+  --inline-right: auto;
+  text-align: left;
+}
+
+/* The column, not the usual 30%, caps an image. Width stays auto so line styles can size and align it. */
+.content .column img {
+  width: auto;
+  max-height: 440px;
+  object-fit: contain;
 }
 
 /* Only on reveal: hiding (new slide, step back) is instant. */

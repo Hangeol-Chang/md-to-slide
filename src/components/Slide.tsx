@@ -4,7 +4,7 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { pageStyle, type Meta, type Palette } from '../lib/deck'
 import { FONT_FILE } from '../lib/files'
-import { remarkHideComments, remarkLineStyle } from '../lib/lineStyle'
+import { remarkColumns, remarkHideComments, remarkLineStyle } from '../lib/lineStyle'
 
 /** Relative image links are files in docs/. */
 const resolve = (src: string) =>
@@ -40,6 +40,10 @@ export const Slide = memo(function Slide({ text, meta, theme, ref }: Props) {
   }, [])
   const page = pageStyle(text)
   const { align = 'center', color, font } = { ...meta, ...page }
+  const columns = page.columns
+    ?.split(':')
+    .map((part) => `minmax(0, ${part.trim()}fr)`)
+    .join(' ')
   return (
     <div className="frame" ref={frame}>
       <div
@@ -50,6 +54,7 @@ export const Slide = memo(function Slide({ text, meta, theme, ref }: Props) {
         style={
           {
             '--accent': color,
+            '--columns': columns,
             // Only file names, so "font: Arial" cannot pick up an installed font.
             '--font': font && FONT_FILE.test(font) ? JSON.stringify(font) : undefined,
             background: page.background,
@@ -57,7 +62,7 @@ export const Slide = memo(function Slide({ text, meta, theme, ref }: Props) {
         }
       >
         <div className="content">
-          <Markdown remarkPlugins={[remarkGfm, remarkHideComments, remarkLineStyle]} components={components}>
+          <Markdown remarkPlugins={[remarkGfm, remarkColumns, remarkHideComments, remarkLineStyle]} components={components}>
             {text}
           </Markdown>
         </div>

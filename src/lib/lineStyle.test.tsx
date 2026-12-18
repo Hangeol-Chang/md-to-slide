@@ -5,6 +5,41 @@ import { describe, expect, it } from 'vitest'
 import { Slide } from '../components/Slide'
 import { remarkHideComments, remarkLineStyle } from './lineStyle'
 
+const slide = (md: string) => renderToStaticMarkup(<Slide text={md} meta={{}} theme="dark" />)
+
+describe('two columns', () => {
+  const two = '## t\n\n<!-- column -->\n- a {color: red}\n<!-- column -->\nb'
+
+  it('keeps the title full width and puts each marked block in a column', () => {
+    const out = slide(two)
+    expect(out).toMatch(/<h2>t<\/h2>\s*<div class="columns">\s*<div class="column">/)
+    expect(out).toMatch(/<li style="color:red">a<\/li>\s*<\/ul>\s*<\/div>\s*<div class="column">\s*<p>b<\/p>\s*<\/div>\s*<\/div>/)
+    expect(out).not.toContain('<!--')
+  })
+
+  it('takes the ratio from the page comment and ignores a bad one', () => {
+    expect(slide(`<!-- columns: 6:4 -->\n${two}`)).toContain('--columns:minmax(0, 6fr) minmax(0, 4fr)')
+    for (const bad of ['0:1', 'abc', '1:2:3', '1.5:1']) {
+      expect(slide(`<!-- columns: ${bad} -->\n${two}`)).not.toContain('--columns')
+    }
+  })
+
+  it('needs two markers, keeps a third in the right column, and leaves code alone', () => {
+    expect(slide('a\n\n<!-- column -->\nb')).not.toContain('class="column')
+    const three = slide('<!-- column -->\na\n<!-- column -->\nb\n<!-- column -->\nc')
+    expect(three.match(/class="column"/g)).toHaveLength(2)
+    expect(three).toMatch(/<p>b<\/p>\s*<p>c<\/p>\s*<\/div>/)
+    const code = slide('```\n<!-- column -->\n<!-- column -->\n```')
+    expect(code).not.toContain('class="column')
+    expect(code).toContain('&lt;!-- column --&gt;')
+  })
+
+  it('splits right after a list or table with no blank line', () => {
+    const out = slide('<!-- column -->\n| h |\n| - |\n| 1 |\n<!-- column -->\n- x')
+    expect(out).toMatch(/<\/table>\s*<\/div>\s*<div class="column">\s*<ul>/)
+  })
+})
+
 const html = (md: string) =>
   renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm, remarkLineStyle]}>{md}</Markdown>)
 

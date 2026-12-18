@@ -30,6 +30,23 @@ ttf, otf, woff, woff2 파일을 `docs/fonts/`에 복사하거나, 화면에 끌�
 
 `---`만 있는 줄에서 나뉩니다 (코드 블록 안은 제외).
 
+## 2단 나누기
+
+`<!-- column -->` 줄을 두 번 쓰면 첫 번째 뒤는 왼쪽 단, 두 번째 뒤는 오른쪽 단이 됩니다. 그 앞의 내용은 전체 폭입니다.
+
+```md
+<!-- columns: 6:4 -->
+## 제목
+
+<!-- column -->
+- 왼쪽
+
+<!-- column -->
+![](images/a.png)
+```
+
+비율은 페이지 스타일의 `columns`로 정하고, 없으면 1:1입니다. 단 안의 글은 왼쪽 정렬입니다. 이미지는 원래 크기로 보이고, 단보다 크면 줄어듭니다.
+
 ## frontmatter
 
 파일 맨 위에 씁니다. frontmatter 값은 화면의 선택보다 우선합니다.
@@ -54,6 +71,7 @@ ttf, otf, woff, woff2 파일을 `docs/fonts/`에 복사하거나, 화면에 끌�
 | `align` | `left`, `center`, `right` |
 | `animation` | `float`, `none` |
 | `font` | `docs/fonts/`의 파일 이름 |
+| `columns` | 2단의 비율, `6:4`처럼 |
 
 ## 줄 스타일
 
