@@ -11,6 +11,9 @@ import { remarkColumns, remarkHideComments, remarkLineStyle, remarkTitle } from 
 const resolve = (src: string) =>
   /^([a-z]+:|\/\/)/i.test(src) ? src : `${import.meta.env.BASE_URL}docs/${src.replace(/^(\.?\/)+/, '').replace(/[?#]/g, encodeURIComponent)}`
 
+/** "www.example.com" has no scheme, so the browser would open it under this app. */
+const external = (href?: string) => (href && /^[\w-]+(\.[\w-]+)+([/?#]|$)/.test(href) ? `https://${href}` : href)
+
 /** True in the presentation, where a "once" GIF plays again on every visit. */
 const Replay = createContext(false)
 
@@ -56,7 +59,7 @@ const components: Components = {
   img: Img,
   // A link must not navigate away from unsaved work. "#..." links are footnotes.
   a: ({ node: _, href, ...props }) => (
-    <a {...props} href={href} {...(href?.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })} />
+    <a {...props} href={external(href)} {...(href?.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })} />
   ),
 }
 
