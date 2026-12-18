@@ -251,6 +251,14 @@ button:disabled {
   position: relative;
   flex: none;
   border: 1px solid var(--line);
+  /* Room for the outline after scrollIntoView. */
+  scroll-margin: 16px;
+}
+
+/* 1px border plus a 2px outline: 3px that takes no layout space. */
+.preview-slide[aria-current='true'] {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
 }
 
 .play {

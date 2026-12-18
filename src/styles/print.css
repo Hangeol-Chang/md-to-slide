@@ -30,6 +30,8 @@
 
   .preview-slide {
     border: 0;
+    /* Beats the current-slide selector on screen. */
+    outline: 0 !important;
     break-inside: avoid;
   }
 

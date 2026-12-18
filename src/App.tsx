@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Editor } from './components/Editor'
 import { Presenter } from './components/Presenter'
 import { Slide } from './components/Slide'
-import { PALETTES, parseDeck, type Palette } from './lib/deck'
+import { PALETTES, parseDeck, slideAt, type Palette } from './lib/deck'
 import { createDoc, createMarkdown, listMarkdown, openDoc, saveImage, type Doc } from './lib/files'
 import { SAMPLE } from './lib/sample'
 
@@ -53,6 +53,14 @@ export default function App() {
 
   const deck = useMemo(() => parseDeck(text), [text])
   const theme = deck.meta.theme ?? slideTheme
+  const [line, setLine] = useState(1)
+  const active = slideAt(deck.starts, line)
+  const slideElements = useRef<(HTMLDivElement | null)[]>([])
+  const activeRef = useRef(active)
+  activeRef.current = active
+  // "nearest" does nothing while the slide is already fully in view.
+  const reveal = () => slideElements.current[activeRef.current]?.scrollIntoView({ block: 'nearest' })
+  useEffect(reveal, [active, docId])
   // Same object while the values are the same, so unchanged slides are not rendered again.
   const metaKey = JSON.stringify(deck.meta)
   const meta = useMemo(() => deck.meta, [metaKey])
@@ -130,6 +138,7 @@ export default function App() {
     setDoc(next)
     setDocId((id) => id + 1)
     setText(next.text)
+    setLine(1)
   }
 
   /** One file operation at a time. */
@@ -302,6 +311,8 @@ export default function App() {
               setText(value)
             }}
             onImages={insertImages}
+            onCursor={setLine}
+            onPick={reveal}
           />
         </section>
         <div
@@ -332,7 +343,14 @@ export default function App() {
             </div>
           ))}
           {deck.slides.map((slide, i) => (
-            <div key={i} className="preview-slide">
+            <div
+              key={i}
+              ref={(element) => {
+                slideElements.current[i] = element
+              }}
+              className="preview-slide"
+              aria-current={i === active}
+            >
               <Slide text={slide} meta={meta} theme={theme} />
               <button className="play" aria-label={`${i + 1}번 슬라이드부터 발표`} onClick={() => present(i)}>
                 ▶

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { parseDeck } from './deck'
+import { parseDeck, slideAt } from './deck'
 import { SAMPLE } from './sample'
 
 const slides = (source: string) => parseDeck(source).slides.map((s) => s.trim())
@@ -21,6 +21,25 @@ describe('R1 split', () => {
 
   it('splits the sample deck into four slides', () => {
     expect(slides(SAMPLE)).toHaveLength(4)
+  })
+})
+
+describe('cursor line to slide', () => {
+  const at = (source: string) => {
+    const { starts } = parseDeck(source)
+    return source.split('\n').map((_, i) => slideAt(starts, i + 1))
+  }
+
+  it('gives frontmatter to slide 1 and a separator to the slide above', () => {
+    expect(at('---\ntitle: t\n---\na\n---\nb')).toEqual([0, 0, 0, 0, 0, 1])
+  })
+
+  it('ignores --- inside a code block', () => {
+    expect(at('a\n---\n```\n---\n```\nb')).toEqual([0, 0, 1, 1, 1, 1])
+  })
+
+  it('counts from the first real slide when the deck opens with ---', () => {
+    expect(at('---\n# a\n---\nb')).toEqual([0, 0, 0, 1])
   })
 })
 
@@ -64,6 +83,6 @@ describe('R2 frontmatter', () => {
   })
 
   it('accepts empty frontmatter', () => {
-    expect(parseDeck('---\n---\nx')).toEqual({ meta: {}, warnings: [], slides: ['x'] })
+    expect(parseDeck('---\n---\nx')).toEqual({ meta: {}, warnings: [], slides: ['x'], starts: [3] })
   })
 })

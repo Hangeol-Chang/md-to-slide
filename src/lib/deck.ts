@@ -19,6 +19,8 @@ export interface Deck {
   meta: Meta
   warnings: string[]
   slides: string[]
+  /** 1-based source line where each slide's text begins. */
+  starts: number[]
 }
 
 const COLOR = /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|[a-z]+|(rgb|hsl)a?\([\d\s.,%/]+\))$/i
@@ -74,22 +76,33 @@ export function parseDeck(source: string): Deck {
   let body = source.replace(/\r\n?/g, '\n')
   let meta: Meta = {}
   const warnings: string[] = []
+  let offset = 0 // source lines taken by frontmatter
 
   const front = /^---[ \t]*\n(?:([\s\S]*?)\n)??---[ \t]*(?:\n|$)/.exec(body)
   // "---", "# Title", "---" is two separators, not frontmatter.
   if (front && (!front[1]?.trim() || /^[\p{L}\p{N}_-]+[ \t]*:(?!\/\/)/mu.test(front[1]))) {
     meta = readMeta(front[1] ?? '', warnings)
     body = body.slice(front[0].length)
+    offset = front[0].split('\n').length - 1
   }
 
   // Split before rendering, so "text\n---" is never a setext heading.
   const inCode = codeLines(body)
   const slides: string[][] = [[]]
+  const starts = [offset + 1]
   body.split('\n').forEach((line, i) => {
-    if (/^---[ \t]*$/.test(line) && !inCode.has(i + 1)) slides.push([])
-    else slides[slides.length - 1].push(line)
+    if (/^---[ \t]*$/.test(line) && !inCode.has(i + 1)) {
+      slides.push([])
+      starts.push(offset + i + 2)
+    } else slides[slides.length - 1].push(line)
   })
   // A deck that opens with "---" has no slide before it.
-  if (slides.length > 1 && body.startsWith('---') && !slides[0].join('').trim()) slides.shift()
-  return { meta, warnings, slides: slides.map((lines) => lines.join('\n')) }
+  if (slides.length > 1 && body.startsWith('---') && !slides[0].join('').trim()) {
+    slides.shift()
+    starts.shift()
+  }
+  return { meta, warnings, slides: slides.map((lines) => lines.join('\n')), starts }
 }
+
+/** Lines above the first slide (frontmatter) belong to it; a separator belongs to the slide above. */
+export const slideAt = (starts: number[], line: number) => Math.max(0, starts.findLastIndex((start) => start <= line))
