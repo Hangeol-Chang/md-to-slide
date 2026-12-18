@@ -1,31 +1,16 @@
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ComponentProps, CSSProperties, Ref } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
+import type { CSSProperties, Ref } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Meta, Palette } from '../lib/deck'
-import type { ImageSource } from '../lib/files'
 import { remarkLineStyle } from '../lib/lineStyle'
 
-export const ImageContext = createContext<ImageSource | undefined>(undefined)
-
-function Image({ src, alt, ...rest }: ComponentProps<'img'>) {
-  const source = useContext(ImageContext)
-  const local = typeof src === 'string' && !!source && !/^([a-z]+:|\/\/)/i.test(src)
-  const [loaded, setLoaded] = useState<{ src: string; url?: string }>()
-  useEffect(() => {
-    if (!local) return
-    let live = true
-    void source.resolve(src).then((url) => live && setLoaded({ src, url }))
-    return () => {
-      live = false
-    }
-  }, [local, source, src])
-  const url = local ? (loaded?.src === src ? loaded.url : undefined) : src
-  return <img {...rest} src={url || undefined} alt={alt} />
-}
+/** Relative image links are files in docs/. */
+const resolve = (src: string) =>
+  /^([a-z]+:|\/\/)/i.test(src) ? src : `/docs/${src.replace(/^(\.?\/)+/, '').replace(/[?#]/g, encodeURIComponent)}`
 
 const components: Components = {
-  img: ({ node: _, ...props }) => <Image {...props} />,
+  img: ({ node: _, src, ...props }) => <img {...props} src={typeof src === 'string' && src ? resolve(src) : undefined} />,
   // A link must not navigate away from unsaved work. "#..." links are footnotes.
   a: ({ node: _, href, ...props }) => (
     <a {...props} href={href} {...(href?.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })} />

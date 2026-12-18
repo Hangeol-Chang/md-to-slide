@@ -1,79 +1,117 @@
-import { describe, expect, it } from 'vitest'
-import { createDoc, createMarkdown, openDoc, saveImage } from './files'
+import { mkdtemp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { request } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join, resolve } from 'node:path'
+import { createServer, preview } from 'vite'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { docs } from '../../server/docs'
+import { createDoc, createMarkdown, listMarkdown, openDoc, saveImage } from './files'
 
-/** In-memory stand-in for the File System Access handles. */
-type Fake = { handle: FileSystemDirectoryHandle; files: Map<string, unknown>; dirs: Map<string, Fake>; state: { fail: boolean } }
+const real = fetch
+let root: string
+let port: number
+let close: () => Promise<void>
+let madeAtStart = false
+const at = (...parts: string[]) => join(root, 'docs', ...parts)
 
-function fakeDir(initial: Record<string, string> = {}): Fake {
-  const files = new Map<string, unknown>(Object.entries(initial))
-  const dirs = new Map<string, Fake>()
-  const state = { fail: false }
-  const file = (name: string) => ({
-    getFile: async () => new Blob([files.get(name) as string]),
-    createWritable: async () => {
-      let data: unknown
-      return {
-        write: async (d: unknown) => {
-          if (state.fail) throw new Error('disk full')
-          data = d
-        },
-        close: async () => void files.set(name, data),
-        abort: async () => {},
-      }
-    },
+/** node:http keeps the path and headers exactly as given; fetch would normalise them. */
+function raw(path: string, method = 'GET', headers: Record<string, string> = {}, at = port) {
+  return new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((done, fail) => {
+    const req = request({ host: 'localhost', port: at, path, method, headers }, (res) => {
+      let body = ''
+      res.on('data', (chunk) => (body += chunk))
+      res.on('end', () => done({ status: res.statusCode!, body, headers: res.headers }))
+    })
+    req.on('error', fail)
+    req.end(method === 'PUT' ? 'evil' : undefined)
   })
-  const handle = {
-    async getFileHandle(name: string, options?: { create?: boolean }) {
-      if (!files.has(name)) {
-        if (!options?.create) throw new DOMException('', 'NotFoundError')
-        files.set(name, '')
-      }
-      return file(name)
-    },
-    async getDirectoryHandle(name: string) {
-      if (!dirs.has(name)) dirs.set(name, fakeDir())
-      return dirs.get(name)!.handle
-    },
-  } as unknown as FileSystemDirectoryHandle
-  return { handle, files, dirs, state }
 }
 
-describe('R4 images', () => {
-  it('saves into images/ and suffixes a taken name', async () => {
-    const dir = fakeDir()
-    const image = new File(['1'], 'image.png', { type: 'image/png' })
-    const links = await Promise.all([saveImage(dir.handle, image), saveImage(dir.handle, image)])
-    expect(links).toEqual(['images/image.png', 'images/image-1.png'])
-    expect([...dir.dirs.get('images')!.files.keys()]).toEqual(['image.png', 'image-1.png'])
+const config = () => ({ root, configFile: false as const, logLevel: 'silent' as const, plugins: [docs()] })
+
+beforeAll(async () => {
+  // Same drive as the working directory: Vite resolves /@fs/ against it on Windows.
+  root = await mkdtemp(resolve('node_modules', '.docs-test-'))
+  const server = await createServer({ ...config(), server: { port: 0, cors: false, ws: false } })
+  madeAtStart = (await stat(at())).isDirectory() // before any request
+  await server.listen()
+  port = (server.httpServer!.address() as AddressInfo).port
+  close = () => server.close()
+  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => real(`http://localhost:${port}${path}`, init))
+})
+
+afterAll(async () => {
+  vi.unstubAllGlobals()
+  await close()
+  await rm(root, { recursive: true, force: true })
+})
+
+beforeEach(async () => {
+  await rm(at(), { recursive: true, force: true })
+  await mkdir(at())
+})
+
+describe('list', () => {
+  it('has docs/ as soon as the server starts', () => expect(madeAtStart).toBe(true))
+
+  it('creates a missing docs/ and is empty', async () => {
+    await rm(at(), { recursive: true })
+    expect(await listMarkdown()).toEqual([])
+    expect((await stat(at())).isDirectory()).toBe(true)
   })
 
-  it('makes a name that is safe in a markdown link', async () => {
-    const file = new File(['1'], '화면 캡처 (2).PNG', { type: 'image/png' })
-    expect(await saveImage(fakeDir().handle, file)).toBe('images/화면-캡처-2.PNG')
+  it('shows only top-level .md files, including ones added later', async () => {
+    expect(await listMarkdown()).toEqual([])
+    await mkdir(at('sub.md'))
+    await writeFile(at('나.md'), '')
+    await writeFile(at('가 #1%.md'), 'hi')
+    await writeFile(at('note.txt'), '')
+    expect(await listMarkdown()).toEqual(['가 #1%.md', '나.md'])
+    expect((await openDoc('가 #1%.md')).text).toBe('hi')
   })
 })
 
-describe('R5 save', () => {
-  it('writes the latest text and keeps CRLF', async () => {
-    const dir = fakeDir({ 'a.md': 'x\r\ny' })
-    const doc = await openDoc(dir.handle, 'a.md')
-    expect(doc.text).toBe('x\ny')
-    doc.set('x\nz')
-    await doc.save()
-    expect(dir.files.get('a.md')).toBe('x\r\nz')
-    expect(doc.dirty()).toBe(false)
+describe('images', () => {
+  it('saves into images/ and never overwrites', async () => {
+    const links = await Promise.all(['1', '2'].map((data) => saveImage(new File([data], 'image.png'))))
+    expect(links.sort()).toEqual(['images/image-1.png', 'images/image.png'])
+    const saved = await Promise.all((await readdir(at('images'))).map((name) => readFile(at('images', name), 'utf8')))
+    expect(saved.sort()).toEqual(['1', '2'])
+    const served = await raw('/docs/images/image.png')
+    expect([served.status, served.headers['content-type']]).toEqual([200, 'image/png'])
   })
 
-  it('keeps the text and stays dirty when a write fails, then recovers', async () => {
-    const dir = fakeDir({ 'a.md': 'old' })
-    const doc = await openDoc(dir.handle, 'a.md')
-    doc.set('new')
-    dir.state.fail = true
-    await expect(doc.save()).rejects.toThrow('disk full')
-    expect([doc.text, doc.dirty(), dir.files.get('a.md')]).toEqual(['new', true, 'old'])
-    dir.state.fail = false
+  it('makes a name that is safe in a markdown link', async () => {
+    expect(await saveImage(new File(['1'], '화면 캡처 (2).PNG'))).toBe('images/화면-캡처-2.PNG')
+  })
+})
+
+describe('save', () => {
+  it.each([
+    ['CRLF and BOM', '\uFEFF가\r\n나\r\n', '\uFEFF가\r\n다\r\n'],
+    ['LF', '가\n나\n', '가\n다\n'],
+  ])('keeps %s byte for byte', async (_, before, after) => {
+    await writeFile(at('a.md'), before)
+    const doc = await openDoc('a.md')
+    expect(doc.text).toBe('가\n나\n')
+    doc.set('가\n다\n')
     await doc.save()
-    expect(dir.files.get('a.md')).toBe('new')
+    expect(await readFile(at('a.md'))).toEqual(Buffer.from(after))
+    expect(doc.dirty()).toBe(false)
+    expect(await readdir(at())).toEqual(['a.md'])
+  })
+
+  it('keeps the text and stays dirty when the server cannot be reached, then recovers', async () => {
+    await writeFile(at('a.md'), 'old')
+    const doc = await openDoc('a.md')
+    doc.set('new')
+    const up = fetch
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+    await expect(doc.save()).rejects.toThrow('Failed to fetch')
+    expect([doc.text, doc.dirty(), await readFile(at('a.md'), 'utf8')]).toEqual(['new', true, 'old'])
+    vi.stubGlobal('fetch', up)
+    await doc.save()
+    expect(await readFile(at('a.md'), 'utf8')).toBe('new')
   })
 
   it('treats an edited sample as unsaved', async () => {
@@ -83,16 +121,96 @@ describe('R5 save', () => {
     expect(doc.dirty()).toBe(true)
   })
 
-  it('refuses to open a file that is not UTF-8', async () => {
-    const dir = fakeDir()
-    dir.files.set('k.md', new Uint8Array([0xc7, 0xd1]))
-    await expect(openDoc(dir.handle, 'k.md')).rejects.toThrow()
+  it('refuses to open a file that is not UTF-8 and leaves its bytes', async () => {
+    const bytes = Buffer.from([0xc7, 0xd1])
+    await writeFile(at('k.md'), bytes)
+    await expect(openDoc('k.md')).rejects.toThrow()
+    expect(await readFile(at('k.md'))).toEqual(bytes)
   })
 
   it('never overwrites an existing file with a new one', async () => {
-    const dir = fakeDir({ 'a.md': 'keep' })
-    await expect(createMarkdown(dir.handle, 'a')).rejects.toThrow()
-    expect(dir.files.get('a.md')).toBe('keep')
-    expect(await createMarkdown(dir.handle, 'b')).toBe('b.md')
+    await writeFile(at('a.md'), 'keep')
+    await expect(createMarkdown('a')).rejects.toThrow('이미 있습니다')
+    expect(await readFile(at('a.md'), 'utf8')).toBe('keep')
+    expect(await createMarkdown('b')).toBe('b.md')
+    await expect(createMarkdown('../c')).rejects.toThrow()
+  })
+})
+
+describe('guard', () => {
+  it.each([
+    '/docs/../x.md',
+    '/docs/%2e%2e/x.md',
+    '/docs/%2E%2E%2Fx.md',
+    '/docs/images/../../x.md',
+    '/docs/images/..%5C..%5Cx.md',
+    '/docs\\..\\x.md',
+    '/docs/C:/x.md',
+    '/docs/images/..%20/x.md',
+    '/docs/%zz',
+    '/docs/sub/x.md',
+    '/docs/x.html',
+  ])('rejects %s', async (path) => {
+    expect((await raw(path, 'PUT')).status).toBe(400)
+    expect(await readdir(at())).toEqual([])
+    expect(await readdir(root)).not.toContain('x.md')
+  })
+
+  it.each<Record<string, string>>([
+    { origin: 'http://evil.example' },
+    { origin: 'http://localhost:1' },
+    { origin: 'null' },
+    { 'sec-fetch-site': 'cross-site' },
+    { 'sec-fetch-site': 'same-site' },
+    { host: 'evil.example' },
+  ])('rejects a foreign request %o', async (headers) => {
+    await writeFile(at('a.md'), 'secret')
+    for (const path of ['/docs/a.md', '/DOCS/a.md', '/%64ocs/a.md']) {
+      const read = await raw(path, 'GET', headers)
+      expect(read.status).toBe(403)
+      expect(read.body).not.toContain('secret')
+    }
+    expect((await raw('/docs/a.md', 'PUT', headers)).status).toBe(403)
+    expect(await readFile(at('a.md'), 'utf8')).toBe('secret')
+  })
+
+  it('allows the page itself and sends no CORS header', async () => {
+    const own = { origin: `http://localhost:${port}`, 'sec-fetch-site': 'same-origin' }
+    expect((await raw('/docs/a.md', 'PUT', own)).status).toBe(204)
+    const read = await raw('/docs/a.md', 'GET', own)
+    expect([read.status, read.body, read.headers['access-control-allow-origin']]).toEqual([200, 'evil', undefined])
+  })
+
+  it("keeps Vite's own file serving out of docs/", async () => {
+    await writeFile(at('a.md'), 'secret')
+    await writeFile(at('page.html'), 'secret')
+    await mkdir(at('images'))
+    await writeFile(at('images', 'i.png'), 'secret')
+    await writeFile(join(root, 'open.txt'), 'open')
+    const fs = `/@fs/${root.replaceAll('\\', '/').replace(/^\//, '')}`
+    const foreign = { origin: 'http://evil.example' }
+    // Control: /@fs works for this root, so a refusal below is the deny list.
+    expect((await raw(`${fs}/open.txt`)).body).toBe('open')
+    const prefixes = ['/./docs', '/x/../docs', '/%2e/docs', '/\\docs', '//docs', '/./DOCS', `${fs}/docs`, `${fs}/DOCS`, `${fs}/docs.`, `${fs}/docs%20`, `${fs}//docs`, '/./docs.']
+    for (const prefix of prefixes) {
+      for (const file of ['a.md', 'a.md?raw', 'a.md?import&raw', 'a.md?url&inline', 'images/i.png', 'images/i.png?raw', 'page.html']) {
+        const { body } = await raw(`${prefix}/${file}`, 'GET', foreign)
+        expect(body, `${prefix}/${file}`).not.toMatch(/secret|c2VjcmV0/)
+      }
+    }
+    expect((await raw('/docs/a.md')).body).toBe('secret')
+    expect((await raw('/docs/images/i.png')).body).toBe('secret')
+  })
+
+  it('works the same under vite preview', async () => {
+    const server = await preview({ ...config(), preview: { port: 0, cors: false } })
+    const at2 = (server.httpServer.address() as AddressInfo).port
+    try {
+      expect((await raw('/docs/p.md', 'PUT', {}, at2)).status).toBe(204)
+      expect((await raw('/docs/p.md', 'GET', {}, at2)).body).toBe('evil')
+      expect((await raw('/docs/p.md', 'GET', { origin: 'http://evil.example' }, at2)).status).toBe(403)
+    } finally {
+      await server.close()
+    }
   })
 })

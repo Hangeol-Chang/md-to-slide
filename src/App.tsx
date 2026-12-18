@@ -2,9 +2,9 @@ import type { EditorView } from '@codemirror/view'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Editor } from './components/Editor'
 import { Presenter } from './components/Presenter'
-import { ImageContext, Slide } from './components/Slide'
+import { Slide } from './components/Slide'
 import { PALETTES, parseDeck, type Palette } from './lib/deck'
-import { createDoc, createMarkdown, imageSource, listMarkdown, openDoc, saveImage, type Doc } from './lib/files'
+import { createDoc, createMarkdown, listMarkdown, openDoc, saveImage, type Doc } from './lib/files'
 import { SAMPLE } from './lib/sample'
 
 const LABELS: Record<Palette, string> = { dark: '다크', light: '라이트' }
@@ -36,8 +36,8 @@ function usePalette(key: string) {
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export default function App() {
-  const [dir, setDir] = useState<FileSystemDirectoryHandle>()
-  const [files, setFiles] = useState<string[]>([])
+  // Undefined while the list is being read.
+  const [files, setFiles] = useState<string[]>()
   const [doc, setDoc] = useState<Doc>(() => createDoc('', SAMPLE))
   const [docId, setDocId] = useState(0)
   const [text, setText] = useState(doc.text)
@@ -56,8 +56,6 @@ export default function App() {
   // Same object while the values are the same, so unchanged slides are not rendered again.
   const metaKey = JSON.stringify(deck.meta)
   const meta = useMemo(() => deck.meta, [metaKey])
-  const source = useMemo(() => dir && imageSource(dir), [dir])
-  useEffect(() => () => source?.dispose(), [source])
 
   useEffect(() => {
     document.title = deck.meta.title ?? (doc.name || 'md-to-slide')
@@ -142,77 +140,63 @@ export default function App() {
       setError('')
       await action()
     } catch (e) {
-      if ((e as DOMException).name !== 'AbortError') setError(reason(e))
+      setError(reason(e))
     } finally {
       busy.current = false
     }
   }
 
-  async function load(folder: FileSystemDirectoryHandle, name: string) {
+  async function load(name: string) {
     try {
-      return await openDoc(folder, name)
+      return await openDoc(name)
     } catch (e) {
-      throw new Error(`${name} 파일을 열 수 없습니다. UTF-8 파일인지 확인하세요. (${reason(e)})`)
+      throw new Error(`${name} 파일을 열 수 없습니다. UTF-8 파일인지, 서버가 켜져 있는지 확인하세요. (${reason(e)})`)
     }
   }
 
   /** Saves, then reads the next document. Typing during the read saves and reads again. */
-  async function switchTo(open: () => Promise<Doc>, beforeShow?: () => void) {
+  async function switchTo(open: () => Promise<Doc>) {
     let next: Doc
     do {
       if (!(await leave())) return
       next = await open()
     } while (current.current.name && current.current.dirty())
-    beforeShow?.()
     show(next)
   }
 
-  const openFolder = () =>
-    run(async () => {
-      const folder = await window.showDirectoryPicker({ mode: 'readwrite' })
-      const names = await listMarkdown(folder)
-      await switchTo(
-        async () => {
-          if (!names.length) return createDoc('', '')
-          try {
-            return await load(folder, names[0])
-          } catch (e) {
-            // One unreadable file must not lock the folder; the others stay selectable.
-            setError(reason(e))
-            return createDoc('', '')
-          }
-        },
-        () => {
-          setDir(folder)
-          setFiles(names)
-        },
-      )
-    })
+  async function refreshList() {
+    setFiles(undefined)
+    try {
+      setFiles(await listMarkdown())
+    } catch (e) {
+      document.getElementById('files')?.hidePopover()
+      setError(`문서 목록을 읽지 못했습니다. (${reason(e)})`)
+    }
+  }
 
-  const openFile = (name: string) =>
-    run(async () => {
-      if (dir) await switchTo(() => load(dir, name))
-    })
+  const openFile = async (name: string) => {
+    // Reopening would remount the editor and lose the cursor and undo history.
+    if (name !== current.current.name) await run(() => switchTo(() => load(name)))
+  }
 
   const newFile = () =>
     run(async () => {
-      if (!dir) return
       const input = prompt('새 파일 이름')
       if (!input?.trim()) return
-      const name = await createMarkdown(dir, input)
-      setFiles(await listMarkdown(dir))
-      await switchTo(() => load(dir, name))
+      let name: string | undefined
+      // Created only after leaving succeeds, so a cancelled switch leaves no empty file.
+      await switchTo(async () => load((name ??= await createMarkdown(input))))
     })
 
   async function insertImages(dropped: File[], view: EditorView) {
-    if (!dir || !doc.name) {
-      setError('이미지를 저장하려면 먼저 폴더를 열고 파일을 선택하세요.')
+    if (!doc.name) {
+      setError('이미지를 저장하려면 먼저 문서를 열거나 새 파일을 만드세요.')
       return
     }
     try {
       setError('')
       for (const file of dropped) {
-        const path = await saveImage(dir, file)
+        const path = await saveImage(file)
         if (current.current !== doc) return // switched files meanwhile
         view.dispatch(view.state.replaceSelection(`![](${path})`))
       }
@@ -234,130 +218,130 @@ export default function App() {
   const resize = (percent: number) => setSplit(Math.min(85, Math.max(15, percent)))
 
   return (
-    <ImageContext value={source}>
-      <div className="app" data-palette={editorTheme}>
-        <header className="toolbar">
-          <button onClick={openFolder}>폴더 열기</button>
-          {dir && (
-            <>
-              <select aria-label="파일" value={doc.name} onChange={(e) => void openFile(e.target.value)}>
-                {!doc.name && <option value="">파일 선택</option>}
-                {files.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-              <button onClick={newFile}>새 파일</button>
-            </>
-          )}
-          <span className="status" role="status">
-            {!dir ? '예제 (저장되지 않음)' : !doc.name ? (files.length ? '파일을 선택하세요' : '새 파일을 만드세요') : doc.dirty() ? '저장 안 됨' : '저장됨'}
-          </span>
-          <span className="spacer" />
-          <label className="theme-switch">
-            <input
-              type="checkbox"
-              role="switch"
-              aria-label="에디터 라이트 모드"
-              checked={editorTheme === 'light'}
-              onChange={(e) => setEditorTheme(e.target.checked ? 'light' : 'dark')}
-            />
-            <svg className="moon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z" />
-            </svg>
-            <svg className="sun" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19" />
-            </svg>
-          </label>
-          {/* A disabled button shows no tooltip everywhere, so the reason sits on a wrapper. */}
-          <div className="design-picker" title={deck.meta.theme && 'frontmatter의 theme 값이 우선합니다'}>
-            <span id="design-label">슬라이드 디자인</span>
-            <button id="design-button" aria-labelledby="design-label design-button" popoverTarget="designs" disabled={!!deck.meta.theme}>
-              <Swatches palette={theme} color={meta.color} />
-              {LABELS[theme]} ▾
-            </button>
-          </div>
-          <div id="designs" className="designs" popover="auto">
-            {PALETTES.map((name) => (
+    <div className="app" data-palette={editorTheme}>
+      <header className="toolbar">
+        <button popoverTarget="files" onClick={refreshList}>열기</button>
+        <div id="files" className="files" popover="auto">
+          {!files ? (
+            <span className="status">불러오는 중…</span>
+          ) : !files.length ? (
+            <span className="status">문서가 없습니다</span>
+          ) : (
+            files.map((name) => (
               <button
                 key={name}
-                popoverTarget="designs"
+                popoverTarget="files"
                 popoverTargetAction="hide"
-                aria-pressed={name === theme}
-                onClick={() => setSlideTheme(name)}
+                aria-current={name === doc.name}
+                onClick={() => void openFile(name)}
               >
-                <Swatches palette={name} color={meta.color} />
-                {LABELS[name]}
+                {name}
               </button>
-            ))}
-          </div>
-          <button onClick={() => window.print()}>PDF 내보내기</button>
-          <button className="start" aria-label="발표 시작" title="발표 시작" onClick={() => present(0)}>▶</button>
-        </header>
-        {error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
-        <main className="split">
-          <section className="editor-pane" style={{ width: `${split}%` }}>
-            {/* The sample is editable without a folder; an open folder with no file is not. */}
-            {dir && !doc.name ? (
-              <p className="empty">
-                {files.length ? '위에서 파일을 선택하세요.' : '이 폴더에는 md 파일이 없습니다. "새 파일"을 누르세요.'}
-              </p>
-            ) : (
-              <Editor
-                key={docId}
-                initial={doc.text}
-                theme={editorTheme}
-                onChange={(value) => {
-                  doc.set(value)
-                  setText(value)
-                }}
-                onImages={insertImages}
-              />
-            )}
-          </section>
-          <div
-            className="divider"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="편집기와 미리보기 크기 조절"
-            aria-valuenow={Math.round(split)}
-            aria-valuemin={15}
-            aria-valuemax={85}
-            tabIndex={0}
-            onPointerDown={(e) => {
-              e.preventDefault()
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={(e) => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId)) resize((e.clientX / window.innerWidth) * 100)
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowLeft') resize(split - 2)
-              if (e.key === 'ArrowRight') resize(split + 2)
-            }}
+            ))
+          )}
+        </div>
+        <button onClick={newFile}>새 파일</button>
+        <span className="status" role="status">
+          {!doc.name ? '예제 (저장되지 않음)' : `${doc.name} · ${doc.dirty() ? '저장 안 됨' : '저장됨'}`}
+        </span>
+        <span className="spacer" />
+        <label className="theme-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="에디터 라이트 모드"
+            checked={editorTheme === 'light'}
+            onChange={(e) => setEditorTheme(e.target.checked ? 'light' : 'dark')}
           />
-          <section className="preview" aria-label="미리보기">
-            {deck.warnings.map((warning) => (
-              <div key={warning} className="warning" role="alert">
-                {warning}
-              </div>
-            ))}
-            {deck.slides.map((slide, i) => (
-              <div key={i} className="preview-slide">
-                <Slide text={slide} meta={meta} theme={theme} />
-                <button className="play" aria-label={`${i + 1}번 슬라이드부터 발표`} onClick={() => present(i)}>
-                  ▶
-                </button>
-              </div>
-            ))}
-          </section>
-        </main>
-        {presenting !== undefined && <Presenter deck={deck} theme={theme} start={presenting} onExit={exit} />}
-      </div>
-    </ImageContext>
+          <svg className="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z" />
+          </svg>
+          <svg className="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19" />
+          </svg>
+        </label>
+        {/* A disabled button shows no tooltip everywhere, so the reason sits on a wrapper. */}
+        <div className="design-picker" title={deck.meta.theme && 'frontmatter의 theme 값이 우선합니다'}>
+          <span id="design-label">슬라이드 디자인</span>
+          <button id="design-button" aria-labelledby="design-label design-button" popoverTarget="designs" disabled={!!deck.meta.theme}>
+            <Swatches palette={theme} color={meta.color} />
+            {LABELS[theme]} ▾
+          </button>
+        </div>
+        <div id="designs" className="designs" popover="auto">
+          {PALETTES.map((name) => (
+            <button
+              key={name}
+              popoverTarget="designs"
+              popoverTargetAction="hide"
+              aria-pressed={name === theme}
+              onClick={() => setSlideTheme(name)}
+            >
+              <Swatches palette={name} color={meta.color} />
+              {LABELS[name]}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => window.print()}>PDF 내보내기</button>
+        <button className="start" aria-label="발표 시작" title="발표 시작" onClick={() => present(0)}>▶</button>
+      </header>
+      {error && (
+        <div className="error" role="alert">
+          {error}
+        </div>
+      )}
+      <main className="split">
+        <section className="editor-pane" style={{ width: `${split}%` }}>
+          <Editor
+            key={docId}
+            initial={doc.text}
+            theme={editorTheme}
+            onChange={(value) => {
+              doc.set(value)
+              setText(value)
+            }}
+            onImages={insertImages}
+          />
+        </section>
+        <div
+          className="divider"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="편집기와 미리보기 크기 조절"
+          aria-valuenow={Math.round(split)}
+          aria-valuemin={15}
+          aria-valuemax={85}
+          tabIndex={0}
+          onPointerDown={(e) => {
+            e.preventDefault()
+            e.currentTarget.setPointerCapture(e.pointerId)
+          }}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) resize((e.clientX / window.innerWidth) * 100)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowLeft') resize(split - 2)
+            if (e.key === 'ArrowRight') resize(split + 2)
+          }}
+        />
+        <section className="preview" aria-label="미리보기">
+          {deck.warnings.map((warning) => (
+            <div key={warning} className="warning" role="alert">
+              {warning}
+            </div>
+          ))}
+          {deck.slides.map((slide, i) => (
+            <div key={i} className="preview-slide">
+              <Slide text={slide} meta={meta} theme={theme} />
+              <button className="play" aria-label={`${i + 1}번 슬라이드부터 발표`} onClick={() => present(i)}>
+                ▶
+              </button>
+            </div>
+          ))}
+        </section>
+      </main>
+      {presenting !== undefined && <Presenter deck={deck} theme={theme} start={presenting} onExit={exit} />}
+    </div>
   )
 }

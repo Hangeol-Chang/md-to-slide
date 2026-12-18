@@ -35,5 +35,5 @@ animation: float
 const hello = { color: 'literal' }
 \`\`\`
 
-"폴더 열기"를 누르면 내 마크다운 파일을 편집합니다. {font-size: 24px}
+"열기"나 "새 파일"로 내 마크다운 문서를 편집합니다. {font-size: 24px}
 `
