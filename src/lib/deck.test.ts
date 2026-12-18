@@ -47,7 +47,7 @@ describe('R2 frontmatter', () => {
   it('splits a leading "---" block that has no key line', () => {
     for (const first of ['# Title', 'plain text']) {
       const deck = parseDeck(`---\n${first}\n---\nb`)
-      expect(deck.slides).toEqual(['', first, 'b'])
+      expect(deck.slides).toEqual([first, 'b'])
       expect(deck.warnings).toEqual([])
     }
   })

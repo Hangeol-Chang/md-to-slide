@@ -89,5 +89,7 @@ export function parseDeck(source: string): Deck {
     if (/^---[ \t]*$/.test(line) && !inCode.has(i + 1)) slides.push([])
     else slides[slides.length - 1].push(line)
   })
+  // A deck that opens with "---" has no slide before it.
+  if (slides.length > 1 && body.startsWith('---') && !slides[0].join('').trim()) slides.shift()
   return { meta, warnings, slides: slides.map((lines) => lines.join('\n')) }
 }
