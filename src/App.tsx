@@ -44,7 +44,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [editorTheme, setEditorTheme] = usePalette('editorTheme')
   const [slideTheme, setSlideTheme] = usePalette('slideTheme')
-  const [split, setSplit] = useState(45)
+  const [split, setSplit] = useState((6.5 / 11) * 100) // editor : preview = 6.5 : 4.5
   const [presenting, setPresenting] = useState<number>()
   const busy = useRef(false)
   const current = useRef(doc)
