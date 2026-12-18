@@ -3,6 +3,14 @@ import { pageStyle, type Deck, type Palette } from '../lib/deck'
 import { back, counters, enterFullscreen, forward, wheelGate, type Position } from '../lib/present'
 import { Slide } from './Slide'
 
+function Icon({ path }: { path: string }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  )
+}
+
 interface Props {
   deck: Deck
   theme: Palette
@@ -95,14 +103,19 @@ export function Presenter({ deck, theme, start, onExit }: Props) {
       {/* keyed so a new slide starts hidden instead of fading items out */}
       <Slide key={position.slide} ref={slide} text={deck.slides[position.slide]} meta={deck.meta} theme={theme} replay />
       {!full && (
-        <button
-          className="fullscreen"
-          // Keeps the focus, so Space does not press the button.
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => void enterFullscreen(document.documentElement).then(() => root.current?.focus())}
-        >
-          전체 화면
-        </button>
+        // Keeps the focus, so Space does not press a button.
+        <div className="controls" onMouseDown={(event) => event.preventDefault()}>
+          <button
+            aria-label="전체 화면"
+            title="전체 화면"
+            onClick={() => void enterFullscreen(document.documentElement).then(() => root.current?.focus())}
+          >
+            <Icon path="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+          </button>
+          <button aria-label="발표 닫기" title="발표 닫기" onClick={onExit}>
+            <Icon path="M6 6l12 12M18 6L6 18" />
+          </button>
+        </div>
       )}
       <div className="counters">
         <span aria-label="애니메이션">{animations}</span>

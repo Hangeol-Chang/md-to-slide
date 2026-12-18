@@ -301,10 +301,18 @@ button:disabled {
   width: min(100vw, calc(100vh * 16 / 9));
 }
 
-.presenter .fullscreen {
+.presenter .controls {
   position: absolute;
   top: 12px;
   right: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.presenter .controls button {
+  display: grid;
+  place-items: center;
+  padding: 7px;
 }
 
 .presenter .counters {
