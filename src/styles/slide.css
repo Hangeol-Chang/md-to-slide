@@ -47,6 +47,21 @@
   margin-bottom: 0;
 }
 
+/* Body text only; headings keep the slide's base size. */
+.content > :is(p, ul, ol, table, blockquote) {
+  font-size: 0.85em;
+  font-weight: 300;
+}
+
+/* The default "bolder" is only 400 on top of 300. */
+.content strong {
+  font-weight: 700;
+}
+
+.content th {
+  font-weight: 600;
+}
+
 .content h1,
 .content h2,
 .content h3 {
