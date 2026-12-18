@@ -150,6 +150,7 @@
 }
 
 .content li > :is(ul, ol) {
+  font-size: 0.9em;
   padding-left: 1em;
 }
 
