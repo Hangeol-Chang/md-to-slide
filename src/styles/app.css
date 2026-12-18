@@ -186,6 +186,15 @@ button:disabled {
   text-align: left;
 }
 
+.file-row {
+  display: flex;
+  gap: 4px;
+}
+
+.file-row button:first-child {
+  flex: 1;
+}
+
 .designs button[aria-pressed='true'],
 .files button[aria-current='true'] {
   border-color: var(--accent);

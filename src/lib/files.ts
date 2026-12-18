@@ -22,6 +22,10 @@ export async function listMarkdown(): Promise<string[]> {
   return names.sort((a, b) => a.localeCompare(b, 'ko'))
 }
 
+export async function deleteMarkdown(name: string): Promise<void> {
+  await request(name, { method: 'DELETE' })
+}
+
 export interface Doc {
   readonly name: string
   readonly text: string
@@ -29,6 +33,8 @@ export interface Doc {
   dirty(): boolean
   /** Writes the latest text. Calls run one after another. */
   save(): Promise<void>
+  /** Deletes the file after any write in flight. Later saves do nothing. */
+  remove(): Promise<void>
 }
 
 /** Without a name (the sample deck) there is nowhere to save, so an edit stays dirty. */
@@ -36,6 +42,7 @@ export function createDoc(name: string, initial: string, eol = '\n', bom = ''): 
   let text = initial
   let saved = initial
   let queue: Promise<void> = Promise.resolve()
+  let removed = false
   return {
     name,
     get text() {
@@ -49,10 +56,19 @@ export function createDoc(name: string, initial: string, eol = '\n', bom = ''): 
       queue = queue
         .catch(() => {})
         .then(async () => {
-          if (!name || text === saved) return
+          if (!name || removed || text === saved) return
           const writing = text
           await request(name, { method: 'PUT', body: bom + writing.replace(/\n/g, eol) })
           saved = writing
+        })
+      return queue
+    },
+    remove() {
+      queue = queue
+        .catch(() => {})
+        .then(async () => {
+          await deleteMarkdown(name)
+          removed = true
         })
       return queue
     },

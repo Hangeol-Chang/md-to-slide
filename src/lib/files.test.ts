@@ -6,7 +6,7 @@ import { createServer, preview } from 'vite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { docs } from '../../server/docs'
 import { ACCENTS, PALETTES, parseDeck } from './deck'
-import { createDoc, createMarkdown, listMarkdown, openDoc, saveFont, saveImage } from './files'
+import { createDoc, createMarkdown, deleteMarkdown, listMarkdown, openDoc, saveFont, saveImage } from './files'
 
 const real = fetch
 let root: string
@@ -135,6 +135,59 @@ describe('save', () => {
     expect(await readFile(at('a.md'), 'utf8')).toBe('keep')
     expect(await createMarkdown('b', 'dark')).toBe('b.md')
     await expect(createMarkdown('../c', 'dark')).rejects.toThrow()
+  })
+})
+
+describe('delete', () => {
+  it('removes that document only, and reports a missing one', async () => {
+    await writeFile(at('가 #1%.md'), '')
+    await writeFile(at('b.md'), '')
+    await deleteMarkdown('가 #1%.md')
+    expect(await readdir(at())).toEqual(['b.md'])
+    await expect(deleteMarkdown('없음.md')).rejects.toThrow('404')
+  })
+
+  it('does not bring the open document back, whether a save is pending or comes later', async () => {
+    await writeFile(at('a.md'), 'old')
+    const doc = await openDoc('a.md')
+    doc.set('typed')
+    const saving = doc.save()
+    const removing = doc.remove()
+    const queued = doc.save()
+    await Promise.all([saving, removing, queued])
+    doc.set('typed more')
+    await doc.save()
+    expect(await readdir(at())).toEqual([])
+  })
+
+  it('keeps saving the document when deleting it fails', async () => {
+    await writeFile(at('a.md'), 'old')
+    const doc = await openDoc('a.md')
+    const up = fetch
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+    await expect(doc.remove()).rejects.toThrow('Failed to fetch')
+    vi.stubGlobal('fetch', up)
+    doc.set('new')
+    await doc.save()
+    expect(await readFile(at('a.md'), 'utf8')).toBe('new')
+  })
+
+  it.each(['/docs/images/i.png', '/docs/images/n.md', '/docs/fonts/f.ttf', '/docs/x.html', '/docs/', '/docs/%2e%2e/outside.md'])(
+    'rejects %s',
+    async (path) => {
+      await mkdir(at('images'))
+      await mkdir(at('fonts'))
+      const kept = [at('images', 'i.png'), at('images', 'n.md'), at('fonts', 'f.ttf'), at('x.html'), join(root, 'outside.md')]
+      for (const file of kept) await writeFile(file, 'keep')
+      expect((await raw(path, 'DELETE')).status).toBe(400)
+      for (const file of kept) expect(await readFile(file, 'utf8')).toBe('keep')
+    },
+  )
+
+  it('rejects another origin', async () => {
+    await writeFile(at('a.md'), 'keep')
+    expect((await raw('/docs/a.md', 'DELETE', { origin: 'http://evil.example' })).status).toBe(403)
+    expect(await readFile(at('a.md'), 'utf8')).toBe('keep')
   })
 })
 

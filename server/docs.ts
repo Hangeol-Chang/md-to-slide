@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dirname, extname, join, resolve } from 'node:path'
 import { normalizePath, type Connect, type Plugin } from 'vite'
@@ -52,6 +52,12 @@ async function handle(root: string, parts: string[], req: IncomingMessage, res: 
       .filter((entry) => entry.isFile() && /\.md$/i.test(entry.name))
       .map((entry) => entry.name)
     return send(res, 200, JSON.stringify(names), 'application/json')
+  }
+  if (req.method === 'DELETE') {
+    // Documents only: images and fonts may be shared with other documents.
+    if (parts.length !== 1 || !/\.md$/i.test(parts[0])) return send(res, 400)
+    await unlink(path)
+    return send(res, 204)
   }
   if (req.method !== 'PUT') return send(res, 405)
   const [first, second] = parts

@@ -7,6 +7,7 @@ import { PALETTES, pageStyle, parseDeck, slideAt, type Palette } from './lib/dec
 import {
   createDoc,
   createMarkdown,
+  deleteMarkdown,
   FONT_FILE,
   listMarkdown,
   loadFont,
@@ -52,6 +53,8 @@ export default function App() {
   const [docId, setDocId] = useState(0)
   const [text, setText] = useState(doc.text)
   const [error, setError] = useState('')
+  // Apart from "error": an autosave ending later must not clear or replace another failure.
+  const [saveError, setSaveError] = useState('')
   const [editorTheme, setEditorTheme] = usePalette('editorTheme')
   const [slideTheme, setSlideTheme] = usePalette('slideTheme')
   const [split, setSplit] = useState((6.5 / 11) * 100) // editor : preview = 6.5 : 4.5
@@ -121,10 +124,10 @@ export default function App() {
   const save = useCallback(async (target: Doc) => {
     try {
       await target.save()
-      setError('')
+      setSaveError('')
       return true
     } catch (e) {
-      setError(`${target.name} 저장에 실패했습니다. 내용은 편집기에 남아 있습니다. (${reason(e)})`)
+      setSaveError(`${target.name} 저장에 실패했습니다. 내용은 편집기에 남아 있습니다. (${reason(e)})`)
       return false
     } finally {
       setSaves((n) => n + 1)
@@ -211,6 +214,7 @@ export default function App() {
     setText(next.text)
     setLine(1)
     setNotice('')
+    setSaveError('')
   }
 
   /** One file operation at a time. */
@@ -259,6 +263,21 @@ export default function App() {
     // Reopening would remount the editor and lose the cursor and undo history.
     if (name !== current.current.name) await run(() => switchTo(() => load(name)))
   }
+
+  const deleteFile = (name: string) =>
+    run(async () => {
+      if (!confirm(`${name} 파일을 삭제할까요? 되돌릴 수 없습니다.`)) return
+      const open = name === current.current.name
+      try {
+        // The open document deletes itself, so autosave cannot write it again.
+        await (open ? current.current.remove() : deleteMarkdown(name))
+      } catch (e) {
+        document.getElementById('files')?.hidePopover()
+        throw new Error(`${name} 파일을 삭제하지 못했습니다. (${reason(e)})`)
+      }
+      if (open) show(createDoc('', SAMPLE))
+      setFiles((list) => list?.filter((other) => other !== name))
+    })
 
   const newFile = () =>
     run(async () => {
@@ -309,15 +328,19 @@ export default function App() {
             <span className="status">문서가 없습니다</span>
           ) : (
             files.map((name) => (
-              <button
-                key={name}
-                popoverTarget="files"
-                popoverTargetAction="hide"
-                aria-current={name === doc.name}
-                onClick={() => void openFile(name)}
-              >
-                {name}
-              </button>
+              <div key={name} className="file-row">
+                <button
+                  popoverTarget="files"
+                  popoverTargetAction="hide"
+                  aria-current={name === doc.name}
+                  onClick={() => void openFile(name)}
+                >
+                  {name}
+                </button>
+                <button aria-label={`${name} 삭제`} onClick={() => void deleteFile(name)}>
+                  삭제
+                </button>
+              </div>
             ))
           )}
         </div>
@@ -379,9 +402,9 @@ export default function App() {
         <button onClick={() => window.print()}>PDF 내보내기</button>
         <button className="start" aria-label="발표 시작" title="발표 시작" onClick={() => present(0)}>▶</button>
       </header>
-      {error && (
+      {(error || saveError) && (
         <div className="error" role="alert">
-          {error}
+          {[error, saveError].filter(Boolean).join(' ')}
         </div>
       )}
       {notice && (
