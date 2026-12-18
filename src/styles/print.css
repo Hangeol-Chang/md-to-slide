@@ -1,0 +1,50 @@
+/* PDF export: the preview already renders every slide with every item, so print it. */
+@page {
+  size: 1280px 720px;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  .app,
+  .split,
+  .preview {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    background: none;
+  }
+
+  .toolbar,
+  .editor-pane,
+  .divider,
+  .error,
+  .warning,
+  .play,
+  .presenter {
+    display: none !important;
+  }
+
+  .preview-slide {
+    border: 0;
+    break-inside: avoid;
+  }
+
+  .preview-slide ~ .preview-slide {
+    break-before: page;
+  }
+
+  .frame {
+    width: 1280px;
+    height: 720px;
+  }
+
+  .slide {
+    transform: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

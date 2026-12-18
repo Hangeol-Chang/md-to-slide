@@ -1,0 +1,24 @@
+/* One block per palette. Add the name to PALETTES in lib/deck.ts. */
+[data-palette='dark'] {
+  color-scheme: dark;
+  --bg: #16171b;
+  --surface: #222429;
+  --text: #d8d9dd;
+  --heading: #ffffff;
+  --muted: #9a9ca5;
+  --line: #3a3d45;
+  --accent: #ff8a1f;
+  --danger: #ff8080;
+}
+
+[data-palette='light'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #f2f2f4;
+  --text: #2c2d31;
+  --heading: #141518;
+  --muted: #63656d;
+  --line: #d5d6da;
+  --accent: #d96500;
+  --danger: #b3261e;
+}

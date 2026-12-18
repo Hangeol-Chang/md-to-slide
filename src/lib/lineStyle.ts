@@ -1,0 +1,95 @@
+import type { Nodes, Parents, Root } from 'mdast'
+import { isColor } from './deck'
+
+const LENGTH = /^(\d*\.)?\d+(px|em|rem|%|vw|vh)?$/
+
+/** Allowlisted key to CSS declarations (or the reveal flag). Returns nothing for an unsafe value. */
+const RULES: Record<string, (v: string) => Record<string, string> | undefined> = {
+  width: (v) => (LENGTH.test(v) ? { width: v } : undefined),
+  color: (v) => (isColor(v) ? { color: v } : undefined),
+  background: (v) => (isColor(v) ? { background: v } : undefined),
+  'font-size': (v) => (LENGTH.test(v) ? { 'font-size': v } : undefined),
+  'font-weight': (v) => (/^([1-9]00|normal|bold|bolder|lighter)$/.test(v) ? { 'font-weight': v } : undefined),
+  align: (v) =>
+    ['left', 'center', 'right'].includes(v)
+      ? {
+          'text-align': v,
+          'margin-left': v === 'left' ? '0' : 'auto',
+          'margin-right': v === 'right' ? '0' : 'auto',
+        }
+      : undefined,
+  animation: (v) => (v === 'float' || v === 'none' ? { animation: v } : undefined),
+}
+
+/** "a: 1, b: rgb(0,0,0)" to pairs, or undefined when any part is not "key: value". */
+function parsePairs(body: string): [string, string][] | undefined {
+  const pairs: [string, string][] = []
+  for (const part of body.split(/,(?![^()]*\))/)) {
+    const match = /^\s*([a-z][a-z-]*)\s*:\s*(\S.*?)\s*$/i.exec(part)
+    if (!match) return
+    pairs.push([match[1].toLowerCase(), match[2]])
+  }
+  return pairs
+}
+
+function apply(node: Nodes, pairs: [string, string][]) {
+  const data = (node.data ??= {}) as { hProperties?: Record<string, string> }
+  const props = (data.hProperties ??= {})
+  for (const [key, value] of pairs) {
+    const css = Object.hasOwn(RULES, key) ? RULES[key](value) : undefined
+    if (!css) continue
+    if (css.animation) {
+      props['data-anim'] = css.animation
+      continue
+    }
+    if (node.type === 'image' && key === 'align') css.display = 'block'
+    const declarations = Object.entries(css).map(([k, v]) => `${k}: ${v};`)
+    props.style = (props.style ?? '') + declarations.join('')
+  }
+}
+
+// Only text nodes are searched, so braces in code stay literal.
+function strip(block: Parents, target: Nodes) {
+  const children = block.children as Nodes[]
+  children.forEach((child, i) => {
+    if (child.type !== 'text') {
+      if ('children' in child) strip(child, target)
+      return
+    }
+    const previous = children[i - 1]
+    if (previous?.type === 'image') {
+      const match = /^[ \t]*\{([^{}\n]*)\}/.exec(child.value)
+      const pairs = match && parsePairs(match[1])
+      if (match && pairs) {
+        apply(previous, pairs)
+        child.value = child.value.slice(match[0].length)
+      }
+    }
+    const endsBlock = i === children.length - 1 || children[i + 1].type === 'break'
+    const lines = child.value.split('\n')
+    child.value = lines
+      .map((line, n) => {
+        if (n === lines.length - 1 && !endsBlock) return line
+        const match = /[ \t]*\{([^{}]*)\}[ \t]*$/.exec(line)
+        const pairs = match && parsePairs(match[1])
+        if (!match || !pairs) return line
+        apply(target, pairs)
+        return line.slice(0, match.index)
+      })
+      .join('\n')
+  })
+}
+
+function walk(node: Nodes, parent?: Parents) {
+  if (node.type === 'heading') strip(node, node)
+  else if (node.type === 'paragraph') {
+    strip(node, parent?.type === 'listItem' && parent.children[0] === node ? parent : node)
+  } else if (node.type === 'tableRow') {
+    for (const cell of node.children) strip(cell, node)
+  } else if ('children' in node) {
+    for (const child of node.children) walk(child, node)
+  }
+}
+
+/** Remark plugin for a trailing "{key: value}" on a line. */
+export const remarkLineStyle = () => (tree: Root) => walk(tree)
