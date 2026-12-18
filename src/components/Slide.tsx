@@ -1,31 +1,17 @@
-import { createContext, memo, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ComponentProps, CSSProperties, Ref } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
+import type { CSSProperties, Ref } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import type { Meta, Palette } from '../lib/deck'
-import type { ImageSource } from '../lib/files'
-import { remarkLineStyle } from '../lib/lineStyle'
+import { pageStyle, type Meta, type Palette } from '../lib/deck'
+import { FONT_FILE } from '../lib/files'
+import { remarkColumns, remarkHideComments, remarkLineStyle, remarkTitle } from '../lib/lineStyle'
 
-export const ImageContext = createContext<ImageSource | undefined>(undefined)
-
-function Image({ src, alt, ...rest }: ComponentProps<'img'>) {
-  const source = useContext(ImageContext)
-  const local = typeof src === 'string' && !!source && !/^([a-z]+:|\/\/)/i.test(src)
-  const [loaded, setLoaded] = useState<{ src: string; url?: string }>()
-  useEffect(() => {
-    if (!local) return
-    let live = true
-    void source.resolve(src).then((url) => live && setLoaded({ src, url }))
-    return () => {
-      live = false
-    }
-  }, [local, source, src])
-  const url = local ? (loaded?.src === src ? loaded.url : undefined) : src
-  return <img {...rest} src={url || undefined} alt={alt} />
-}
+/** Relative image links are files in docs/. */
+const resolve = (src: string) =>
+  /^([a-z]+:|\/\/)/i.test(src) ? src : `/docs/${src.replace(/^(\.?\/)+/, '').replace(/[?#]/g, encodeURIComponent)}`
 
 const components: Components = {
-  img: ({ node: _, ...props }) => <Image {...props} />,
+  img: ({ node: _, src, ...props }) => <img {...props} src={typeof src === 'string' && src ? resolve(src) : undefined} />,
   // A link must not navigate away from unsaved work. "#..." links are footnotes.
   a: ({ node: _, href, ...props }) => (
     <a {...props} href={href} {...(href?.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })} />
@@ -52,17 +38,31 @@ export const Slide = memo(function Slide({ text, meta, theme, ref }: Props) {
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+  const page = pageStyle(text)
+  const { align = 'center', color, font } = { ...meta, ...page }
+  const columns = page.columns
+    ?.split(':')
+    .map((part) => `minmax(0, ${part.trim()}fr)`)
+    .join(' ')
   return (
     <div className="frame" ref={frame}>
       <div
         ref={ref}
         className="slide"
         data-palette={theme}
-        data-align={meta.align ?? 'center'}
-        style={meta.color ? ({ '--accent': meta.color } as CSSProperties) : undefined}
+        data-align={align}
+        style={
+          {
+            '--accent': color,
+            '--columns': columns,
+            // Only file names, so "font: Arial" cannot pick up an installed font.
+            '--font': font && FONT_FILE.test(font) ? JSON.stringify(font) : undefined,
+            background: page.background,
+          } as CSSProperties
+        }
       >
         <div className="content">
-          <Markdown remarkPlugins={[remarkGfm, remarkLineStyle]} components={components}>
+          <Markdown remarkPlugins={[remarkGfm, remarkColumns, remarkHideComments, remarkLineStyle, remarkTitle]} components={components}>
             {text}
           </Markdown>
         </div>

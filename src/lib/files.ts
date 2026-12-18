@@ -1,20 +1,29 @@
-export async function listMarkdown(dir: FileSystemDirectoryHandle): Promise<string[]> {
-  const names: string[] = []
-  for await (const entry of dir.values()) {
-    if (entry.kind === 'file' && /\.md$/i.test(entry.name)) names.push(entry.name)
-  }
+import { ACCENTS, type Palette } from './deck'
+
+/** Documents and images live in docs/, served at /docs/ by server/docs.ts. */
+const url = (path: string) => `/docs/${path.split('/').map(encodeURIComponent).join('/')}`
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(url(path), init)
+  if (!response.ok) throw new Error(`서버 오류 ${response.status}`)
+  return response
+}
+
+/** False when the name is taken. */
+async function create(path: string, body: string | Blob): Promise<boolean> {
+  const response = await fetch(url(path), { method: 'PUT', headers: { 'If-None-Match': '*' }, body })
+  if (response.status === 412) return false
+  if (!response.ok) throw new Error(`서버 오류 ${response.status}`)
+  return true
+}
+
+export async function listMarkdown(): Promise<string[]> {
+  const names: string[] = await (await request('')).json()
   return names.sort((a, b) => a.localeCompare(b, 'ko'))
 }
 
-async function write(handle: FileSystemFileHandle, data: string | Blob) {
-  const writable = await handle.createWritable()
-  try {
-    await writable.write(data)
-    await writable.close()
-  } catch (error) {
-    await writable.abort().catch(() => {})
-    throw error
-  }
+export async function deleteMarkdown(name: string): Promise<void> {
+  await request(name, { method: 'DELETE' })
 }
 
 export interface Doc {
@@ -24,13 +33,16 @@ export interface Doc {
   dirty(): boolean
   /** Writes the latest text. Calls run one after another. */
   save(): Promise<void>
+  /** Deletes the file after any write in flight. Later saves do nothing. */
+  remove(): Promise<void>
 }
 
-/** Without a handle (the sample deck) there is nowhere to save, so an edit stays dirty. */
-export function createDoc(name: string, initial: string, handle?: FileSystemFileHandle, eol = '\n'): Doc {
+/** Without a name (the sample deck) there is nowhere to save, so an edit stays dirty. */
+export function createDoc(name: string, initial: string, eol = '\n', bom = ''): Doc {
   let text = initial
   let saved = initial
   let queue: Promise<void> = Promise.resolve()
+  let removed = false
   return {
     name,
     get text() {
@@ -44,97 +56,79 @@ export function createDoc(name: string, initial: string, handle?: FileSystemFile
       queue = queue
         .catch(() => {})
         .then(async () => {
-          if (!handle || text === saved) return
+          if (!name || removed || text === saved) return
           const writing = text
-          await write(handle, writing.replace(/\n/g, eol))
+          await request(name, { method: 'PUT', body: bom + writing.replace(/\n/g, eol) })
           saved = writing
+        })
+      return queue
+    },
+    remove() {
+      queue = queue
+        .catch(() => {})
+        .then(async () => {
+          await deleteMarkdown(name)
+          removed = true
         })
       return queue
     },
   }
 }
 
-export async function openDoc(dir: FileSystemDirectoryHandle, name: string): Promise<Doc> {
-  const handle = await dir.getFileHandle(name)
-  const bytes = await (await handle.getFile()).arrayBuffer()
+export async function openDoc(name: string): Promise<Doc> {
+  const bytes = await (await request(name)).arrayBuffer()
   // fatal: saving a mis-decoded file (e.g. CP949) would destroy it, so refuse to open it.
-  const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  const decoded = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  const bom = decoded.startsWith('\uFEFF') ? '\uFEFF' : ''
+  const raw = decoded.slice(bom.length)
   const eol = raw.includes('\r\n') ? '\r\n' : '\n'
-  return createDoc(name, raw.replace(/\r\n?/g, '\n'), handle, eol)
+  return createDoc(name, raw.replace(/\r\n?/g, '\n'), eol, bom)
 }
 
-async function exists(dir: FileSystemDirectoryHandle, name: string): Promise<boolean> {
-  try {
-    await dir.getFileHandle(name)
-    return true
-  } catch (error) {
-    const kind = (error as DOMException).name
-    if (kind === 'NotFoundError') return false
-    if (kind === 'TypeMismatchError') return true // a folder has the name
-    throw error
-  }
-}
-
-export async function createMarkdown(dir: FileSystemDirectoryHandle, input: string): Promise<string> {
+export async function createMarkdown(input: string, theme: Palette): Promise<string> {
   const name = /\.md$/i.test(input.trim()) ? input.trim() : `${input.trim()}.md`
   if (/[\\/:*?"<>|]/.test(name) || name.startsWith('.')) throw new Error('파일 이름에 쓸 수 없는 문자가 있습니다.')
-  if (await exists(dir, name)) throw new Error(`${name} 파일이 이미 있습니다.`)
-  await write(await dir.getFileHandle(name, { create: true }), '')
+  // A JSON string is valid YAML, so "#" or "[" in a name stays part of the title.
+  const front = `---\ntitle: ${JSON.stringify(name.slice(0, -3))}\ntheme: ${theme}\nalign: center\nanimation: float\ncolor: "${ACCENTS[theme]}"\n---\n`
+  if (!(await create(name, front))) throw new Error(`${name} 파일이 이미 있습니다.`)
   return name
 }
 
-let imageQueue: Promise<unknown> = Promise.resolve()
-
-/** Saves into images/ under a free name and returns the relative link. */
-export function saveImage(dir: FileSystemDirectoryHandle, file: File): Promise<string> {
-  // Queued so two quick pastes cannot pick the same free name.
-  const result = imageQueue.then(async () => {
-    const images = await dir.getDirectoryHandle('images', { create: true })
-    const dot = file.name.lastIndexOf('.')
-    const clean = (s: string) => s.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')
-    const stem = clean(dot > 0 ? file.name.slice(0, dot) : file.name) || 'image'
-    const ext = clean(dot > 0 ? file.name.slice(dot + 1) : (file.type.split('/')[1] ?? '')) || 'png'
-    let name = `${stem}.${ext}`
-    for (let n = 1; await exists(images, name); n++) name = `${stem}-${n}.${ext}`
-    await write(await images.getFileHandle(name, { create: true }), file)
-    return `images/${name}`
-  })
-  imageQueue = result.catch(() => {})
-  return result
+/** Saves under a free name in the folder and returns that name. */
+async function saveAsset(folder: string, file: File, stemFallback: string, extFallback: string): Promise<string> {
+  const dot = file.name.lastIndexOf('.')
+  const clean = (s: string) => s.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')
+  const stem = clean(dot > 0 ? file.name.slice(0, dot) : file.name) || stemFallback
+  const ext = clean(dot > 0 ? file.name.slice(dot + 1) : '') || extFallback
+  let name = `${stem}.${ext}`
+  for (let n = 1; !(await create(`${folder}/${name}`, file)); n++) name = `${stem}-${n}.${ext}`
+  return name
 }
 
-export interface ImageSource {
-  /** A URL the browser can show, or undefined when the file cannot be read. */
-  resolve(src: string): Promise<string | undefined>
-  dispose(): void
+/** Saves into images/ and returns the relative link. */
+export async function saveImage(file: File): Promise<string> {
+  return `images/${await saveAsset('images', file, 'image', file.type.split('/')[1] || 'png')}`
 }
 
-export function imageSource(dir: FileSystemDirectoryHandle): ImageSource {
-  const cache = new Map<string, Promise<string | undefined>>()
-  async function load(src: string) {
-    const parts = decodeURIComponent(src)
-      .split('/')
-      .filter((part) => part && part !== '.')
-    const file = parts.pop()!
-    let folder = dir
-    for (const part of parts) folder = await folder.getDirectoryHandle(part)
-    return URL.createObjectURL(await (await folder.getFileHandle(file)).getFile())
+export const FONT_FILE = /^[^\\/:*?"<>|]+\.(ttf|otf|woff2?)$/i
+
+/** Saves into fonts/ and returns the name to write after "font:". */
+export async function saveFont(file: File): Promise<string> {
+  if (!FONT_FILE.test(file.name)) throw new Error(`${file.name}: ttf, otf, woff, woff2 파일만 추가할 수 있습니다.`)
+  return saveAsset('fonts', file, 'font', 'ttf')
+}
+
+const loaded = new Set<string>()
+
+/** Registers docs/fonts/<name> under its file name. False when it cannot be used; a later call retries. */
+export async function loadFont(name: string): Promise<boolean> {
+  if (loaded.has(name)) return true
+  if (!FONT_FILE.test(name)) return false
+  try {
+    document.fonts.add(await new FontFace(name, `url("${url(`fonts/${name}`)}")`).load())
+  } catch {
+    return false
   }
-  return {
-    resolve(src) {
-      let url = cache.get(src)
-      if (!url) {
-        url = load(src).catch(() => {
-          cache.delete(src)
-          return undefined
-        })
-        cache.set(src, url)
-      }
-      return url
-    },
-    dispose() {
-      for (const url of cache.values()) void url.then((u) => u && URL.revokeObjectURL(u))
-      cache.clear()
-    },
-  }
+  loaded.add(name)
+  return true
 }

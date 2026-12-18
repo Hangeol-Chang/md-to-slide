@@ -63,6 +63,166 @@ select {
   outline-offset: 1px;
 }
 
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.theme-switch {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+.theme-switch input {
+  appearance: none;
+  width: 48px;
+  height: 26px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.theme-switch input::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: translate 0.15s;
+}
+
+.theme-switch input:checked::before {
+  translate: 22px 0;
+}
+
+.theme-switch svg {
+  position: absolute;
+  top: 6px;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.theme-switch .moon {
+  left: 6px;
+}
+
+.theme-switch .sun {
+  right: 6px;
+}
+
+/* The icon under the knob. */
+.theme-switch input:not(:checked) ~ .moon,
+.theme-switch input:checked ~ .sun {
+  stroke: var(--bg);
+}
+
+.design-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.design-picker > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.design-picker button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.design-picker .swatches i {
+  width: 10px;
+  height: 10px;
+}
+
+/* Opens under the button that invoked it (Chrome/Edge implicit anchor). */
+.designs,
+.files {
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-inline;
+  inset: auto;
+  margin: 4px 0 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.files {
+  position-area: bottom span-right;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.designs:popover-open,
+.files:popover-open {
+  display: grid;
+  gap: 4px;
+}
+
+.designs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.files button {
+  flex: none;
+  text-align: left;
+}
+
+.file-row {
+  display: flex;
+  gap: 4px;
+}
+
+.file-row button:first-child {
+  flex: 1;
+}
+
+.file-row svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.designs button[aria-pressed='true'],
+.files button[aria-current='true'] {
+  border-color: var(--accent);
+}
+
+.swatches {
+  display: flex;
+  gap: 4px;
+}
+
+.swatches i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
 .error,
 .warning {
   padding: 8px 12px;
@@ -111,6 +271,14 @@ select {
   position: relative;
   flex: none;
   border: 1px solid var(--line);
+  /* Room for the outline after scrollIntoView. */
+  scroll-margin: 16px;
+}
+
+/* 1px border plus a 2px outline: 3px that takes no layout space. */
+.preview-slide[aria-current='true'] {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
 }
 
 .play {
@@ -131,4 +299,39 @@ select {
 
 .presenter .frame {
   width: min(100vw, calc(100vh * 16 / 9));
+}
+
+.toolbar .start {
+  width: 56px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #16171b;
+  font-weight: 700;
+}
+
+.snackbar {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 20;
+  translate: -50% 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.snackbar span {
+  display: block;
+  padding: 6px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 13px;
+  animation: snackbar-in 0.15s ease-out;
+}
+
+@keyframes snackbar-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
 }

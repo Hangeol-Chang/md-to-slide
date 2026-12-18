@@ -2,7 +2,43 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { describe, expect, it } from 'vitest'
-import { remarkLineStyle } from './lineStyle'
+import { Slide } from '../components/Slide'
+import { remarkHideComments, remarkLineStyle } from './lineStyle'
+
+const slide = (md: string) => renderToStaticMarkup(<Slide text={md} meta={{}} theme="dark" />)
+
+describe('two columns', () => {
+  const two = '## t\n\n<!-- column -->\n- a {color: red}\n<!-- column -->\nb'
+
+  it('keeps the title full width and puts each marked block in a column', () => {
+    const out = slide(two)
+    expect(out).toMatch(/<h2 data-title-end="">t<\/h2>\s*<div class="columns">\s*<div class="column">/)
+    expect(out).toMatch(/<li style="color:red">a<\/li>\s*<\/ul>\s*<\/div>\s*<div class="column">\s*<p>b<\/p>\s*<\/div>\s*<\/div>/)
+    expect(out).not.toContain('<!--')
+  })
+
+  it('takes the ratio from the page comment and ignores a bad one', () => {
+    expect(slide(`<!-- columns: 6:4 -->\n${two}`)).toContain('--columns:minmax(0, 6fr) minmax(0, 4fr)')
+    for (const bad of ['0:1', 'abc', '1:2:3', '1.5:1']) {
+      expect(slide(`<!-- columns: ${bad} -->\n${two}`)).not.toContain('--columns')
+    }
+  })
+
+  it('needs two markers, keeps a third in the right column, and leaves code alone', () => {
+    expect(slide('a\n\n<!-- column -->\nb')).not.toContain('class="column')
+    const three = slide('<!-- column -->\na\n<!-- column -->\nb\n<!-- column -->\nc')
+    expect(three.match(/class="column"/g)).toHaveLength(2)
+    expect(three).toMatch(/<p>b<\/p>\s*<p>c<\/p>\s*<\/div>/)
+    const code = slide('```\n<!-- column -->\n<!-- column -->\n```')
+    expect(code).not.toContain('class="column')
+    expect(code).toContain('&lt;!-- column --&gt;')
+  })
+
+  it('splits right after a list or table with no blank line', () => {
+    const out = slide('<!-- column -->\n| h |\n| - |\n| 1 |\n<!-- column -->\n- x')
+    expect(out).toMatch(/<\/table>\s*<\/div>\s*<div class="column">\s*<ul>/)
+  })
+})
 
 const html = (md: string) =>
   renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm, remarkLineStyle]}>{md}</Markdown>)
@@ -48,5 +84,38 @@ describe('R3 line style', () => {
 
   it('does not execute raw HTML', () => {
     expect(html('<img src=x onerror=alert(1)>')).not.toContain('<img')
+  })
+})
+
+describe('comments', () => {
+  const hidden = (md: string) =>
+    renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm, remarkHideComments, remarkLineStyle]}>{md}</Markdown>)
+
+  it('never shows them, but keeps code and the rest of the line', () => {
+    expect(hidden('<!-- todo -->')).toBe('')
+    expect(hidden('a <!-- memo --> {color: red}')).toBe('<p style="color:red">a </p>')
+    expect(hidden('<!-- a --> tail')).toBe(' tail')
+    expect(hidden('`<!-- x -->`')).toBe('<p><code>&lt;!-- x --&gt;</code></p>')
+  })
+})
+
+describe('page style precedence', () => {
+  it('beats the frontmatter on its own slide only', () => {
+    const slide = (text: string) => renderToStaticMarkup(<Slide text={text} meta={{ align: 'right' }} theme="dark" />)
+    expect(slide('<!-- align: left -->\na')).toContain('data-align="left"')
+    expect(slide('a')).toContain('data-align="right"')
+  })
+})
+
+describe('title', () => {
+  it('marks the last title line and the lower headings', () => {
+    const out = slide('<!-- align: left -->\n# a\n# b\n## c\n\ntext')
+    expect(out).toContain('<h1>a</h1>')
+    expect(out).toContain('<h1 data-title-end="">b</h1>')
+    expect(out).toContain('<h2 data-sub="">c</h2>')
+  })
+
+  it('gives no bar to a slide that does not open with a heading', () => {
+    expect(slide('text\n\n# a')).not.toContain('data-title-end')
   })
 })

@@ -21,7 +21,7 @@
   transform-origin: top left;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Pretendard Variable', sans-serif;
+  font-family: var(--font, 'Pretendard Variable'), 'Pretendard Variable', sans-serif;
   font-size: 30px;
   line-height: 1.5;
   text-align: center;
@@ -39,12 +39,29 @@
   text-align: right;
 }
 
-.content > * {
+.content > *,
+.column > * {
   margin: 0 var(--inline-right) 0.6em var(--inline-left);
 }
 
-.content > :last-child {
+.content > :last-child,
+.column > :last-child {
   margin-bottom: 0;
+}
+
+/* Body text only; headings keep the slide's base size. */
+:is(.content, .column) > :is(p, ul, ol, table, blockquote) {
+  font-size: 0.85em;
+  font-weight: 300;
+}
+
+/* The default "bolder" is only 400 on top of 300. */
+.content strong {
+  font-weight: 700;
+}
+
+.content th {
+  font-weight: 600;
 }
 
 .content h1,
@@ -52,6 +69,26 @@
 .content h3 {
   color: var(--heading);
   line-height: 1.25;
+}
+
+/* Lines of one title sit like wrapped lines. */
+.content h1:has(+ h1),
+.content h2:has(+ h2),
+.content h3:has(+ h3),
+.content h4:has(+ h4),
+.content h5:has(+ h5),
+.content h6:has(+ h6) {
+  margin-bottom: 0;
+}
+
+/* Bar between the title and the body. */
+.content [data-title-end]::after {
+  content: '';
+  display: block;
+  width: 80px;
+  height: 6px;
+  margin: 16px var(--inline-right) 0 var(--inline-left);
+  background: var(--accent);
 }
 
 .content h1 {
@@ -79,9 +116,16 @@
   color: var(--muted);
 }
 
-.content strong,
-.content a {
+.content strong {
   color: var(--accent);
+}
+
+.content a {
+  color: var(--link);
+}
+
+.content a strong {
+  color: inherit;
 }
 
 /* Blocks shrink to their text and follow the alignment; inside, lines stay left-aligned. */
@@ -144,12 +188,13 @@
 }
 
 .content th {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--sub) 35%, var(--bg));
   color: var(--heading);
 }
 
 .content blockquote {
   border: 1px solid var(--line);
+  border-left: 6px solid var(--sub);
   border-radius: 8px;
   padding: 0.4em 1em;
   color: var(--muted);
@@ -191,6 +236,26 @@
   width: 30%;
   max-width: 100%;
   vertical-align: middle;
+}
+
+/* Two columns made by "<!-- column -->"; --columns holds the slide's ratio. */
+.content .columns {
+  display: grid;
+  grid-template-columns: var(--columns, minmax(0, 1fr) minmax(0, 1fr));
+  gap: 48px;
+}
+
+.content .column {
+  --inline-left: 0;
+  --inline-right: auto;
+  text-align: left;
+}
+
+/* The column, not the usual 30%, caps an image. Width stays auto so line styles can size and align it. */
+.content .column img {
+  width: auto;
+  max-height: 440px;
+  object-fit: contain;
 }
 
 /* Only on reveal: hiding (new slide, step back) is instant. */
