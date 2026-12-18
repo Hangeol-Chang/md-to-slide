@@ -15,6 +15,10 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.avif': 'image/avif',
   '.bmp': 'image/bmp',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
 }
 
 // Localhost names only: Vite's host check lets more through with server.allowedHosts or https.
@@ -50,7 +54,11 @@ async function handle(root: string, parts: string[], req: IncomingMessage, res: 
     return send(res, 200, JSON.stringify(names), 'application/json')
   }
   if (req.method !== 'PUT') return send(res, 405)
-  if (!(parts.length === 1 && /\.md$/i.test(parts[0])) && !(parts.length === 2 && parts[0] === 'images')) return send(res, 400)
+  const [first, second] = parts
+  const writable =
+    (parts.length === 1 && /\.md$/i.test(first)) ||
+    (parts.length === 2 && (first === 'images' || (first === 'fonts' && /\.(ttf|otf|woff2?)$/i.test(second))))
+  if (!writable) return send(res, 400)
 
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(chunk)

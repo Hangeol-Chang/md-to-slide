@@ -3,8 +3,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { Editor } from './components/Editor'
 import { Presenter } from './components/Presenter'
 import { Slide } from './components/Slide'
-import { PALETTES, parseDeck, slideAt, type Palette } from './lib/deck'
-import { createDoc, createMarkdown, listMarkdown, openDoc, saveImage, type Doc } from './lib/files'
+import { PALETTES, pageStyle, parseDeck, slideAt, type Palette } from './lib/deck'
+import {
+  createDoc,
+  createMarkdown,
+  FONT_FILE,
+  listMarkdown,
+  loadFont,
+  openDoc,
+  saveFont,
+  saveImage,
+  type Doc,
+} from './lib/files'
 import { SAMPLE } from './lib/sample'
 
 const LABELS: Record<Palette, string> = { dark: '다크', light: '라이트' }
@@ -46,6 +56,11 @@ export default function App() {
   const [slideTheme, setSlideTheme] = usePalette('slideTheme')
   const [split, setSplit] = useState((6.5 / 11) * 100) // editor : preview = 6.5 : 4.5
   const [presenting, setPresenting] = useState<number>()
+  const [notice, setNotice] = useState('')
+  const [missingFonts, setMissingFonts] = useState<string[]>([])
+  // Bumped when a font file may have appeared, so missing fonts are tried again.
+  const [fontTry, setFontTry] = useState(0)
+  const fontInput = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
   const current = useRef(doc)
   // Bumped after each save so the status text re-reads doc.dirty().
@@ -67,6 +82,37 @@ export default function App() {
   // Same object while the values are the same, so unchanged slides are not rendered again.
   const metaKey = JSON.stringify(deck.meta)
   const meta = useMemo(() => deck.meta, [metaKey])
+
+  const fontNames = JSON.stringify([
+    ...new Set([deck.meta.font, ...deck.slides.map((slide) => pageStyle(slide).font)].filter(Boolean)),
+  ])
+  useEffect(() => {
+    let current = true
+    const names: string[] = JSON.parse(fontNames)
+    void Promise.all(names.map(async (name) => ((await loadFont(name)) ? '' : name))).then((failed) => {
+      if (current) setMissingFonts(failed.filter(Boolean))
+    })
+    return () => {
+      current = false
+    }
+  }, [fontNames, fontTry, docId])
+
+  async function addFonts(files: File[]) {
+    setError('')
+    const saved: string[] = []
+    const failed: string[] = []
+    for (const file of files) {
+      try {
+        saved.push(await saveFont(file))
+      } catch (e) {
+        failed.push(reason(e))
+      }
+    }
+    if (failed.length) setError(`글꼴을 저장하지 못했습니다. (${failed.join(' / ')})`)
+    if (!saved.length) return
+    setNotice(`글꼴을 저장했습니다. ${saved.map((name) => `font: ${name}`).join(', ')} 처럼 쓰세요.`)
+    setFontTry((n) => n + 1)
+  }
 
   useEffect(() => {
     document.title = deck.meta.title ?? (doc.name || 'md-to-slide')
@@ -109,12 +155,34 @@ export default function App() {
     const onDrag = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes('Files')) event.preventDefault()
     }
+    // Capture, so the editor does not insert a dropped font file as text.
+    const onFontDrop = (event: DragEvent) => {
+      const dropped = [...(event.dataTransfer?.files ?? [])]
+      const others = dropped.filter((file) => !file.type.startsWith('image/'))
+      const inEditor = (event.target as Element).closest?.('.cm-editor')
+      // The editor keeps its own handling of other files.
+      if (!others.length || (inEditor && !others.some((file) => FONT_FILE.test(file.name)))) return
+      // With images too, the event stays untouched: the editor ignores a prevented drop.
+      if (others.length === dropped.length) {
+        event.preventDefault()
+        event.stopPropagation()
+        // The editor never sees this drop, so clear its drop cursor.
+        document.querySelector('.cm-content')?.dispatchEvent(new DragEvent('dragleave'))
+      }
+      void addFonts(others)
+    }
+    // A copied-in font is found when the user comes back to the page.
+    const onFocus = () => setFontTry((n) => n + 1)
+    window.addEventListener('drop', onFontDrop, true)
+    window.addEventListener('focus', onFocus)
     window.addEventListener('beforeunload', onUnload)
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('keydown', onKey)
     window.addEventListener('dragover', onDrag)
     window.addEventListener('drop', onDrag)
     return () => {
+      window.removeEventListener('drop', onFontDrop, true)
+      window.removeEventListener('focus', onFocus)
       window.removeEventListener('beforeunload', onUnload)
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('keydown', onKey)
@@ -142,6 +210,7 @@ export default function App() {
     setDocId((id) => id + 1)
     setText(next.text)
     setLine(1)
+    setNotice('')
   }
 
   /** One file operation at a time. */
@@ -295,12 +364,29 @@ export default function App() {
             </button>
           ))}
         </div>
+        <button onClick={() => fontInput.current!.click()}>글꼴 추가</button>
+        <input
+          ref={fontInput}
+          type="file"
+          accept=".ttf,.otf,.woff,.woff2"
+          multiple
+          hidden
+          onChange={(e) => {
+            void addFonts([...e.target.files!])
+            e.target.value = ''
+          }}
+        />
         <button onClick={() => window.print()}>PDF 내보내기</button>
         <button className="start" aria-label="발표 시작" title="발표 시작" onClick={() => present(0)}>▶</button>
       </header>
       {error && (
         <div className="error" role="alert">
           {error}
+        </div>
+      )}
+      {notice && (
+        <div className="warning" role="status">
+          {notice} <button onClick={() => setNotice('')}>닫기</button>
         </div>
       )}
       <main className="split">
@@ -343,6 +429,11 @@ export default function App() {
           {deck.warnings.map((warning) => (
             <div key={warning} className="warning" role="alert">
               {warning}
+            </div>
+          ))}
+          {missingFonts.map((name) => (
+            <div key={name} className="warning" role="alert">
+              글꼴 {name}을(를) 불러오지 못해 Pretendard를 사용합니다.
             </div>
           ))}
           {deck.slides.map((slide, i) => (

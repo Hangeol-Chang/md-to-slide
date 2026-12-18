@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { createServer, preview } from 'vite'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { docs } from '../../server/docs'
-import { createDoc, createMarkdown, listMarkdown, openDoc, saveImage } from './files'
+import { createDoc, createMarkdown, listMarkdown, openDoc, saveFont, saveImage } from './files'
 
 const real = fetch
 let root: string
@@ -212,5 +212,21 @@ describe('guard', () => {
     } finally {
       await server.close()
     }
+  })
+})
+
+describe('fonts', () => {
+  it('saves into fonts/, never overwrites, and serves it as a font', async () => {
+    expect(await saveFont(new File(['1'], 'My Font.ttf'))).toBe('My-Font.ttf')
+    expect(await saveFont(new File(['2'], 'My Font.ttf'))).toBe('My-Font-1.ttf')
+    expect(await readFile(at('fonts', 'My-Font.ttf'), 'utf8')).toBe('1')
+    const served = await raw('/docs/fonts/My-Font.ttf')
+    expect([served.status, served.headers['content-type']]).toEqual([200, 'font/ttf'])
+  })
+
+  it('refuses other files, in the page and on the server', async () => {
+    await expect(saveFont(new File(['1'], 'a.txt'))).rejects.toThrow('ttf, otf, woff, woff2')
+    expect((await raw('/docs/fonts/a.txt', 'PUT')).status).toBe(400)
+    expect(await readdir(at())).toEqual([])
   })
 })

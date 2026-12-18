@@ -74,13 +74,41 @@ export async function createMarkdown(input: string): Promise<string> {
   return name
 }
 
-/** Saves into images/ under a free name and returns the relative link. */
-export async function saveImage(file: File): Promise<string> {
+/** Saves under a free name in the folder and returns that name. */
+async function saveAsset(folder: string, file: File, stemFallback: string, extFallback: string): Promise<string> {
   const dot = file.name.lastIndexOf('.')
   const clean = (s: string) => s.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '')
-  const stem = clean(dot > 0 ? file.name.slice(0, dot) : file.name) || 'image'
-  const ext = clean(dot > 0 ? file.name.slice(dot + 1) : (file.type.split('/')[1] ?? '')) || 'png'
+  const stem = clean(dot > 0 ? file.name.slice(0, dot) : file.name) || stemFallback
+  const ext = clean(dot > 0 ? file.name.slice(dot + 1) : '') || extFallback
   let name = `${stem}.${ext}`
-  for (let n = 1; !(await create(`images/${name}`, file)); n++) name = `${stem}-${n}.${ext}`
-  return `images/${name}`
+  for (let n = 1; !(await create(`${folder}/${name}`, file)); n++) name = `${stem}-${n}.${ext}`
+  return name
+}
+
+/** Saves into images/ and returns the relative link. */
+export async function saveImage(file: File): Promise<string> {
+  return `images/${await saveAsset('images', file, 'image', file.type.split('/')[1] || 'png')}`
+}
+
+export const FONT_FILE = /^[^\\/:*?"<>|]+\.(ttf|otf|woff2?)$/i
+
+/** Saves into fonts/ and returns the name to write after "font:". */
+export async function saveFont(file: File): Promise<string> {
+  if (!FONT_FILE.test(file.name)) throw new Error(`${file.name}: ttf, otf, woff, woff2 파일만 추가할 수 있습니다.`)
+  return saveAsset('fonts', file, 'font', 'ttf')
+}
+
+const loaded = new Set<string>()
+
+/** Registers docs/fonts/<name> under its file name. False when it cannot be used; a later call retries. */
+export async function loadFont(name: string): Promise<boolean> {
+  if (loaded.has(name)) return true
+  if (!FONT_FILE.test(name)) return false
+  try {
+    document.fonts.add(await new FontFace(name, `url("${url(`fonts/${name}`)}")`).load())
+  } catch {
+    return false
+  }
+  loaded.add(name)
+  return true
 }

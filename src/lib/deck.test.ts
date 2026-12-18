@@ -125,3 +125,14 @@ describe('page style comment edges', () => {
     expect(pageStyle('<!-- color: ), background: rgb(1,2,3) -->')).toEqual({ background: 'rgb(1,2,3)' })
   })
 })
+
+describe('font', () => {
+  it('is read from the frontmatter and from a page comment', () => {
+    expect(parseDeck('---\nfont: My.ttf\n---\n').meta).toEqual({ font: 'My.ttf' })
+    expect(pageStyle('<!-- font: Other.woff2 -->')).toEqual({ font: 'Other.woff2' })
+    expect(pageStyle('<!-- font: Inter_opsz,wght.ttf, align: left -->')).toEqual({
+      font: 'Inter_opsz,wght.ttf',
+      align: 'left',
+    })
+  })
+})

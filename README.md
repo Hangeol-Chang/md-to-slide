@@ -22,6 +22,10 @@ npm run preview # 빌드 결과를 연다
 - 미리보기의 ▶로 그 슬라이드부터 발표합니다. `Space`, `→`, 클릭은 다음, `←`는 이전, `Esc`는 종료.
 - "PDF 내보내기"는 인쇄 창을 엽니다. 대상을 "PDF로 저장"으로 고르세요.
 
+## 글꼴
+
+ttf, otf, woff, woff2 파일을 `docs/fonts/`에 복사하거나, 화면에 끌어놓거나, "글꼴 추가"로 넣습니다. `font: 파일이름.ttf`를 frontmatter(전체) 또는 페이지 스타일 주석(그 슬라이드)에 씁니다. 불러올 수 없으면 Pretendard로 보입니다. 코드는 항상 Pretendard입니다.
+
 ## 슬라이드 나누기
 
 `---`만 있는 줄에서 나뉩니다 (코드 블록 안은 제외).
@@ -37,6 +41,7 @@ npm run preview # 빌드 결과를 연다
 | `align` | `left`, `center`, `right` | `center` |
 | `animation` | `none`, `float` (리스트 항목, 표의 행) | `none` |
 | `color` | 메인 색. `"#ff8a1f"`처럼 따옴표로 | 주황 |
+| `font` | `docs/fonts/`의 파일 이름 (`MyFont.ttf`) | Pretendard |
 
 ## 페이지 스타일
 
@@ -48,6 +53,7 @@ npm run preview # 빌드 결과를 연다
 | `color` | 그 슬라이드의 메인 색 |
 | `align` | `left`, `center`, `right` |
 | `animation` | `float`, `none` |
+| `font` | `docs/fonts/`의 파일 이름 |
 
 ## 줄 스타일
 

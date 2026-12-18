@@ -13,6 +13,8 @@ export interface Meta {
   align?: 'left' | 'center' | 'right'
   animation?: 'none' | 'float'
   color?: string
+  /** A file name in docs/fonts/. */
+  font?: string
 }
 
 export interface Deck {
@@ -48,7 +50,13 @@ export function parsePairs(body: string): [string, string][] | undefined {
   const pairs: [string, string][] = []
   for (const part of parts) {
     const match = /^\s*([a-z][a-z-]*)\s*:\s*(\S.*?)\s*$/is.exec(part)
-    if (!match) return
+    if (!match) {
+      // Font file names may hold commas, as in "Inter_opsz,wght.ttf".
+      const last = pairs.at(-1)
+      if (last?.[0] !== 'font') return
+      last[1] += `,${part.trimEnd()}`
+      continue
+    }
     pairs.push([match[1].toLowerCase(), match[2]])
   }
   return pairs
@@ -60,6 +68,7 @@ const CHECKS: Record<keyof Meta, (value: string) => boolean> = {
   align: (v) => ['left', 'center', 'right'].includes(v),
   animation: (v) => ['none', 'float'].includes(v),
   color: isColor,
+  font: () => true, // loading it is the check
 }
 
 function readMeta(yaml: string, warnings: string[]): Meta {
@@ -85,12 +94,13 @@ function readMeta(yaml: string, warnings: string[]): Meta {
   return meta as Meta
 }
 
-export type PageStyle = Pick<Meta, 'align' | 'animation' | 'color'> & { background?: string }
+export type PageStyle = Pick<Meta, 'align' | 'animation' | 'color' | 'font'> & { background?: string }
 
 const PAGE_CHECKS: Record<keyof PageStyle, (value: string) => boolean> = {
   align: CHECKS.align,
   animation: CHECKS.animation,
   color: CHECKS.color,
+  font: CHECKS.font,
   background: isBackground,
 }
 
