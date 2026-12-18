@@ -96,7 +96,7 @@ function readMeta(yaml: string, warnings: string[]): Meta {
   return meta as Meta
 }
 
-export type PageStyle = Pick<Meta, 'align' | 'animation' | 'color' | 'font'> & { background?: string; columns?: string }
+export type PageStyle = Pick<Meta, 'align' | 'animation' | 'color' | 'font'> & { background?: string; columns?: string; valign?: 'top' | 'center' | 'bottom' }
 
 const PAGE_CHECKS: Record<keyof PageStyle, (value: string) => boolean> = {
   align: CHECKS.align,
@@ -105,6 +105,7 @@ const PAGE_CHECKS: Record<keyof PageStyle, (value: string) => boolean> = {
   font: CHECKS.font,
   background: isBackground,
   columns: (v) => /^[1-9]\d*\s*:\s*[1-9]\d*$/.test(v),
+  valign: (v) => ['top', 'center', 'bottom'].includes(v),
 }
 
 /** Styles from a "<!-- key: value -->" comment that opens a slide. Four spaces of indent would be code. */

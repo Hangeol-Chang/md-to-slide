@@ -119,3 +119,35 @@ describe('title', () => {
     expect(slide('text\n\n# a')).not.toContain('data-title-end')
   })
 })
+
+describe('column alignment', () => {
+  const two = '<!-- column -->\na\n<!-- column -->\nb'
+
+  it('takes valign from the page comment, beside the ratio', () => {
+    for (const [value, css] of [['top', 'start'], ['center', 'center'], ['bottom', 'end']]) {
+      expect(slide(`<!-- valign: ${value} -->\n${two}`)).toContain(`--valign:${css}`)
+    }
+    const both = slide(`<!-- columns: 3:6, valign: bottom -->\n${two}`)
+    expect(both).toContain('--valign:end')
+    expect(both).toContain('--columns:minmax(0, 3fr) minmax(0, 6fr)')
+  })
+
+  it('leaves the centered default for a missing or bad value', () => {
+    expect(slide(two)).not.toContain('--valign')
+    expect(slide(`<!-- valign: middle -->\n${two}`)).not.toContain('--valign')
+  })
+})
+
+describe('playmode', () => {
+  it('marks a "once" image only and hides the braces', () => {
+    const out = slide('![a](https://x/a.gif){playmode: once, width: 50%}')
+    expect(out).toContain('data-playmode="once"')
+    expect(out).toContain('width:50%')
+    expect(out).not.toContain('{')
+    for (const md of ['![a](https://x/a.gif){playmode: auto}', '![a](https://x/a.gif){playmode: x}', '![a](https://x/a.gif)', 't {playmode: once}']) {
+      const plain = slide(md)
+      expect(plain).not.toContain('data-playmode')
+      expect(plain).not.toContain('{')
+    }
+  })
+})

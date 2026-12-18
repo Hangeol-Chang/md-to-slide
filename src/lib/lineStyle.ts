@@ -19,6 +19,8 @@ const RULES: Record<string, (v: string) => Record<string, string> | undefined> =
         }
       : undefined,
   animation: (v) => (v === 'float' || v === 'none' ? { animation: v } : undefined),
+  // Images only; "auto" is what a browser does anyway.
+  playmode: (v) => (v === 'once' ? { playmode: v } : undefined),
 }
 
 function apply(node: Nodes, pairs: [string, string][]) {
@@ -29,6 +31,10 @@ function apply(node: Nodes, pairs: [string, string][]) {
     if (!css) continue
     if (css.animation) {
       props['data-anim'] = css.animation
+      continue
+    }
+    if (css.playmode) {
+      if (node.type === 'image') props['data-playmode'] = css.playmode
       continue
     }
     if (node.type === 'image' && key === 'align') css.display = 'block'

@@ -301,6 +301,23 @@ button:disabled {
   width: min(100vw, calc(100vh * 16 / 9));
 }
 
+.presenter .fullscreen {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.presenter .counters {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
 .toolbar .start {
   width: 56px;
   border-color: var(--accent);
