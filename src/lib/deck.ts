@@ -14,6 +14,8 @@ export interface Meta {
   theme?: Palette
   align?: 'left' | 'center' | 'right'
   animation?: 'none' | 'float'
+  /** How a page enters the presentation. */
+  transition?: 'none' | 'float'
   color?: string
   /** A file name in docs/fonts/. */
   font?: string
@@ -69,6 +71,7 @@ const CHECKS: Record<keyof Meta, (value: string) => boolean> = {
   theme: (v) => (PALETTES as readonly string[]).includes(v),
   align: (v) => ['left', 'center', 'right'].includes(v),
   animation: (v) => ['none', 'float'].includes(v),
+  transition: (v) => ['none', 'float'].includes(v),
   color: isColor,
   font: () => true, // loading it is the check
 }
@@ -96,15 +99,17 @@ function readMeta(yaml: string, warnings: string[]): Meta {
   return meta as Meta
 }
 
-export type PageStyle = Pick<Meta, 'align' | 'animation' | 'color' | 'font'> & { background?: string; columns?: string }
+export type PageStyle = Pick<Meta, 'align' | 'animation' | 'transition' | 'color' | 'font'> & { background?: string; columns?: string; valign?: 'top' | 'center' | 'bottom' }
 
 const PAGE_CHECKS: Record<keyof PageStyle, (value: string) => boolean> = {
   align: CHECKS.align,
   animation: CHECKS.animation,
+  transition: CHECKS.transition,
   color: CHECKS.color,
   font: CHECKS.font,
   background: isBackground,
   columns: (v) => /^[1-9]\d*\s*:\s*[1-9]\d*$/.test(v),
+  valign: (v) => ['top', 'center', 'bottom'].includes(v),
 }
 
 /** Styles from a "<!-- key: value -->" comment that opens a slide. Four spaces of indent would be code. */
@@ -181,6 +186,13 @@ export function parseDeck(source: string): Deck {
 
 /** Lines above the first slide (frontmatter) belong to it; a separator belongs to the slide above. */
 export const slideAt = (starts: number[], line: number) => Math.max(0, starts.findLastIndex((start) => start <= line))
+
+/** First and last source line of the cursor's page; above the first slide, of the frontmatter. */
+export function pageLines(starts: number[], lines: number, line: number): [number, number] {
+  if (line < starts[0]) return [1, starts[0] - 1]
+  const slide = slideAt(starts, line)
+  return [starts[slide], (starts[slide + 1] ?? lines + 1) - 1]
+}
 
 /** Edits that put a design into the frontmatter's existing "theme" and "color". "source" has LF line ends. */
 export function themeChanges(source: string, palette: Palette) {

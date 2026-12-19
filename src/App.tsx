@@ -314,7 +314,6 @@ export default function App() {
   }
 
   function present(slide: number) {
-    void document.documentElement.requestFullscreen().catch(() => {})
     setPresenting(slide)
   }
 

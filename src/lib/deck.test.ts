@@ -1,6 +1,6 @@
 import { EditorState } from '@codemirror/state'
 import { describe, expect, it, vi } from 'vitest'
-import { contentPos, pageStyle, parseDeck, slideAt, themeChanges, type Palette } from './deck'
+import { contentPos, pageLines, pageStyle, parseDeck, slideAt, themeChanges, type Palette } from './deck'
 import { SAMPLE } from './sample'
 
 const slides = (source: string) => parseDeck(source).slides.map((s) => s.trim())
@@ -179,4 +179,20 @@ describe('contentPos', () => {
     expect(lineBefore('a\n---\n\n---\nb', 1)).toHaveLength(3)
     expect(contentPos('a\n---', 1)).toBe(5)
   })
+})
+
+it('reads transition apart from animation, in frontmatter and page comments', () => {
+  const deck = parseDeck('---\nanimation: none\ntransition: float\n---\n<!-- transition: none -->\nx')
+  expect(deck.meta).toEqual({ animation: 'none', transition: 'float' })
+  expect(pageStyle(deck.slides[0])).toEqual({ transition: 'none' })
+  expect(parseDeck('---\ntransition: slide\n---\nx').warnings).toHaveLength(1)
+})
+
+it('spans a page up to its separator, past a "---" in code, with the frontmatter apart', () => {
+  const source = '---\ntitle: T\n---\na\n```\n---\n```\n---\nb'
+  const { starts } = parseDeck(source)
+  const at = (line: number) => pageLines(starts, source.split('\n').length, line)
+  expect(at(2)).toEqual([1, 3])
+  expect(at(7)).toEqual([4, 8])
+  expect(at(9)).toEqual([9, 9])
 })

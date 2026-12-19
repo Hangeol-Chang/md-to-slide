@@ -150,6 +150,7 @@
 }
 
 .content li > :is(ul, ol) {
+  font-size: 0.9em;
   padding-left: 1em;
 }
 
@@ -242,6 +243,7 @@
 .content .columns {
   display: grid;
   grid-template-columns: var(--columns, minmax(0, 1fr) minmax(0, 1fr));
+  align-items: var(--valign, center);
   gap: 48px;
 }
 

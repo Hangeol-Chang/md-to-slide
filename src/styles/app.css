@@ -236,6 +236,22 @@ button:disabled {
   min-height: 0;
 }
 
+/* Current page, then the cursor line on it. See-through, so the selection behind stays visible. */
+.cm-editor .cm-line.cm-page,
+.cm-editor .cm-gutterElement.cm-page {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.cm-editor .cm-line.cm-page-cursor,
+.cm-editor .cm-gutterElement.cm-page-cursor {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* A bar marks the cursor line, so the tint can stay faint enough to read the text on. */
+.cm-editor .cm-line.cm-page-cursor {
+  box-shadow: inset 3px 0 var(--accent);
+}
+
 .editor-pane {
   min-width: 0;
 }
@@ -297,8 +313,49 @@ button:disabled {
   outline: none;
 }
 
+/* Lighter than the slide, so its edges show. */
+.presenter[data-palette='dark'] {
+  background: color-mix(in srgb, var(--bg), white 8%);
+}
+
 .presenter .frame {
   width: min(100vw, calc(100vh * 16 / 9));
+}
+
+.presenter[data-transition='float'] .frame {
+  animation: page-in 0.4s ease;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 48px;
+  }
+}
+
+.presenter .controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+.presenter .controls button {
+  display: grid;
+  place-items: center;
+  padding: 7px;
+}
+
+.presenter .counters {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
 .toolbar .start {
